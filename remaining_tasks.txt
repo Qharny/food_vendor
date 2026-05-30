@@ -1,0 +1,31 @@
+# Remaining Tasks for Food Vendor App
+
+Below is a list of features, screens, and architectural components defined in `doc.txt` that are yet to be implemented.
+
+## 1. Remaining Functional Screens
+- Analytics Screen: Revenue trend line chart, order volume bar chart by day, best-selling items, peak hour heatmap (requires `fl_chart`).
+- Earnings & Payouts Screen: Balance card (pending + available), transaction log, platform commission breakdown, payout request button.
+- Promotions Screen: Active and scheduled promotions list, create/edit promo form with discount type, limit, and expiry.
+- Reviews & Ratings Screen: Overall star rating summary, individual review cards with reply input, flag/report option per review.
+- Staff Management Screen: Staff list with role badges, invite form (email or phone), role assignment and access revocation.
+
+## 2. Incomplete Forms & Settings
+- Store Settings Forms: While the Profile Settings list exists, the actual input forms are missing:
+  - Business Info Editor (edit business name, logo, address, and category).
+  - Opening Hours Editor (per day of week).
+  - Delivery Radius and Minimum Order configuration.
+- Menu Item Add/Edit Form: The FAB to add a menu item exists, but the form (with photo upload, price, toppings, and tags) needs to be built.
+
+## 3. State Management (Providers)
+Currently, data is mocked directly in the UI. We need to implement the actual Providers:
+- OrderProvider
+- MenuProvider
+- EarningsProvider
+- AuthProvider
+
+## 4. Backend & Services
+- VendorAuthService (API calls for auth)
+- NotificationService (using `flutter_local_notifications`)
+- ReportService
+- Local Storage: `shared_preferences` integration for persisting sessions and simple settings (like the Store Open/Closed toggle).
+- Image Uploads: `image_picker` integration for menu items and store logo.
