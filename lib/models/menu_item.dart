@@ -1,43 +1,29 @@
 class MenuItem {
   final String id;
   final String name;
-  final String description;
-  final double price;
-  final String imageUrl;
   final String category;
-  final bool isAvailable;
+  final double price;
+  final bool available;
+  final String? imageUrl;
 
-  MenuItem({
+  const MenuItem({
     required this.id,
     required this.name,
-    required this.description,
-    required this.price,
-    required this.imageUrl,
     required this.category,
-    this.isAvailable = true,
+    required this.price,
+    required this.available,
+    this.imageUrl,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'description': description,
-      'price': price,
-      'imageUrl': imageUrl,
-      'category': category,
-      'isAvailable': isAvailable,
-    };
-  }
-
-  factory MenuItem.fromMap(Map<String, dynamic> map) {
+  factory MenuItem.fromRow(Map<String, dynamic> row) {
+    final category = (row['category'] as String?)?.trim();
     return MenuItem(
-      id: map['id'] ?? '',
-      name: map['name'] ?? '',
-      description: map['description'] ?? '',
-      price: (map['price'] ?? 0.0).toDouble(),
-      imageUrl: map['imageUrl'] ?? '',
-      category: map['category'] ?? '',
-      isAvailable: map['isAvailable'] ?? true,
+      id: row['id'] as String,
+      name: row['name'] as String? ?? 'Item',
+      category: category == null || category.isEmpty ? 'Other' : category,
+      price: (row['price'] as num?)?.toDouble() ?? 0,
+      available: row['is_available'] as bool? ?? true,
+      imageUrl: row['image_url'] as String?,
     );
   }
 }
