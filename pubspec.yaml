@@ -1,5 +1,5 @@
 name: food_vendor
-description: "A new Flutter project."
+description: "FoodHub Vendor: take and prepare delivery orders for a listed store."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -35,10 +35,14 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   google_fonts: ^8.1.0
-  cached_network_image: ^3.4.1
   intl: ^0.20.2
-  shared_preferences: ^2.5.5
-
+  supabase_flutter: ^2.18.3
+  flutter_dotenv: ^6.0.2
+  provider: ^6.1.5+1
+  audioplayers: ^6.8.1
+  wakelock_plus: ^1.8.2
+  connectivity_plus: ^7.3.2
+  url_launcher: ^6.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -60,6 +64,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - .env
+    - assets/sounds/new_order.wav
 
   # To add assets to your application, add an assets section, like this:
   # assets:

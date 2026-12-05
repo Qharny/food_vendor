@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../models/vendor_order.dart';
+import '../services/order_alert.dart';
+import '../services/vendor_api.dart';
+import '../state/menu_state.dart';
+import '../state/orders_state.dart';
+import '../theme.dart';
+import '../widgets/offline_banner.dart';
+import 'menu_screen.dart';
+import 'orders_screen.dart';
+import 'store_screen.dart';
+
+/// The signed-in app: Orders, Menu and Store tabs, the new-order alert,
+/// and the screen kept awake so the board stays visible on the counter.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.storeId, this.alert, this.keepAwake = true});
+
+  final String storeId;
+
+  /// Injected in tests; a real [OrderAlert] otherwise.
+  final OrderAlert? alert;
+  final bool keepAwake;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  late final OrdersState _orders;
+  late final MenuState _menu;
+  late final OrderAlert _alert;
+  int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final api = context.read<VendorApi>();
+    _orders = OrdersState(api, widget.storeId)..start();
+    _menu = MenuState(api, widget.storeId)..load();
+    _alert = widget.alert ?? OrderAlert();
+    _orders.addListener(_syncAlert);
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.keepAwake) WakelockPlus.enable();
+  }
+
+  void _syncAlert() {
+    if (_orders.ringing && !_alert.ringing) {
+      _alert.start();
+      // Bring the board to the front so the new order is in view.
+      if (_tab != 0 && mounted) setState(() => _tab = 0);
+    } else if (!_orders.ringing && _alert.ringing) {
+      _alert.stop();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The live connection may have dropped while the app was away.
+    if (state == AppLifecycleState.resumed) {
+      _orders.refresh();
+      _menu.load();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _orders.removeListener(_syncAlert);
+    _orders.dispose();
+    _menu.dispose();
+    _alert.stop();
+    if (widget.alert == null) _alert.dispose();
+    if (widget.keepAwake) WakelockPlus.disable();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _orders),
+        ChangeNotifierProvider.value(value: _menu),
+      ],
+      child: Builder(builder: (context) {
+        final incoming = context.select<OrdersState, int>((o) => o.at(OrderStage.incoming).length);
+        final soldOut = context.select<MenuState, int>((m) => m.soldOutCount);
+        return Scaffold(
+          body: Column(
+            children: [
+              const OfflineBanner(),
+              Expanded(
+                child: IndexedStack(
+                  index: _tab,
+                  children: const [OrdersScreen(), MenuScreen(), StoreScreen()],
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: [
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: incoming > 0,
+                  label: Text('$incoming'),
+                  backgroundColor: AppColors.brandInk,
+                  child: const Icon(Icons.receipt_long_outlined),
+                ),
+                selectedIcon: const Icon(Icons.receipt_long),
+                label: 'Orders',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: soldOut > 0,
+                  label: Text('$soldOut'),
+                  backgroundColor: AppColors.closed,
+                  child: const Icon(Icons.restaurant_menu_outlined),
+                ),
+                selectedIcon: const Icon(Icons.restaurant_menu),
+                label: 'Menu',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.storefront_outlined),
+                selectedIcon: Icon(Icons.storefront),
+                label: 'Store',
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
