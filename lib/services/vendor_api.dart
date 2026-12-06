@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/menu_item.dart';
 import '../models/store_info.dart';
 import '../models/vendor_order.dart';
+import 'idempotent_rpc.dart';
 
 /// Everything the vendor app asks of FoodHub's backend. The screens only
 /// see this interface, so tests can swap in a fake.
@@ -148,7 +149,7 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<StoreInfo> setOpen(bool open) async {
-    final row = _single(await _client.rpc('vendor_set_open', params: {'p_is_open': open}));
+    final row = _single(await retryTransient(() => _client.rpc('vendor_set_open', params: {'p_is_open': open})));
     return StoreInfo.fromRow(row);
   }
 
@@ -187,14 +188,15 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<void> acceptOrder(String orderId, int prepMinutes) =>
-      _client.rpc('vendor_accept_order', params: {'p_order_id': orderId, 'p_prep_minutes': prepMinutes});
+      retryTransient(() => _client.rpc('vendor_accept_order', params: {'p_order_id': orderId, 'p_prep_minutes': prepMinutes}));
 
   @override
   Future<void> rejectOrder(String orderId, String reason) =>
-      _client.rpc('vendor_reject_order', params: {'p_order_id': orderId, 'p_reason': reason});
+      retryTransient(() => _client.rpc('vendor_reject_order', params: {'p_order_id': orderId, 'p_reason': reason}));
 
   @override
-  Future<void> markReady(String orderId) => _client.rpc('vendor_mark_ready', params: {'p_order_id': orderId});
+  Future<void> markReady(String orderId) =>
+      retryTransient(() => _client.rpc('vendor_mark_ready', params: {'p_order_id': orderId}));
 
   @override
   Future<List<MenuItem>> fetchMenu(String storeId) async {
@@ -208,11 +210,11 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<MenuItem> setItem(String itemId, {double? price, bool? available}) async {
-    final row = _single(await _client.rpc('vendor_set_item', params: {
+    final row = _single(await retryTransient(() => _client.rpc('vendor_set_item', params: {
       'p_item_id': itemId,
       'p_price': price,
       'p_is_available': available,
-    }));
+    })));
     return MenuItem.fromRow(row);
   }
 
@@ -223,7 +225,7 @@ class SupabaseVendorApi implements VendorApi {
     required String ownerName,
     String? description,
   }) async {
-    final row = _single(await _client.rpc('vendor_create_store', params: {
+    final row = _single(await idempotentRpc(_client, 'vendor_create_store', {
       'p_name': name,
       'p_category': category,
       'p_owner_name': ownerName,
@@ -244,7 +246,7 @@ class SupabaseVendorApi implements VendorApi {
     String? imageUrl,
     String? storefrontImageUrl,
   }) async {
-    final row = _single(await _client.rpc('vendor_update_store', params: {
+    final row = _single(await retryTransient(() => _client.rpc('vendor_update_store', params: {
       'p_name': name,
       'p_category': category,
       'p_owner_name': ownerName,
@@ -254,12 +256,13 @@ class SupabaseVendorApi implements VendorApi {
       'p_longitude': longitude,
       'p_image_url': imageUrl,
       'p_storefront_image_url': storefrontImageUrl,
-    }));
+    })));
     return StoreInfo.fromRow(row);
   }
 
   @override
-  Future<StoreInfo> goLive() async => StoreInfo.fromRow(_single(await _client.rpc('vendor_go_live')));
+  Future<StoreInfo> goLive() async =>
+      StoreInfo.fromRow(_single(await retryTransient(() => _client.rpc('vendor_go_live'))));
 
   @override
   Future<MenuItem> saveItem({
@@ -271,7 +274,7 @@ class SupabaseVendorApi implements VendorApi {
     String? imageUrl,
     bool? available,
   }) async {
-    final row = _single(await _client.rpc('vendor_save_item', params: {
+    final row = _single(await idempotentRpc(_client, 'vendor_save_item', {
       'p_item_id': itemId,
       'p_name': name,
       'p_price': price,
