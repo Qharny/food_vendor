@@ -3,15 +3,29 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/vendor_order.dart';
+import '../services/local_store.dart';
 import '../services/vendor_api.dart';
 import '../utils/error_message.dart';
 
 /// The store's live order board.
 class OrdersState extends ChangeNotifier {
-  OrdersState(this.api, this.storeId, {this.pollEvery = const Duration(seconds: 45)});
+  /// Starts from the board saved last time (if under 12 hours old), so the
+  /// kitchen sees its orders before the first fetch lands, or with no
+  /// network at all.
+  OrdersState(this.api, this.storeId, {this.pollEvery = const Duration(seconds: 45), LocalStore? cache})
+      : cache = cache ?? LocalStore.memory() {
+    final saved = this.cache.orders(storeId);
+    if (saved != null) {
+      _orders = saved.orders;
+      _savedAt = saved.savedAt;
+      _loading = false;
+    }
+    _dismissed.addAll(this.cache.dismissed(storeId));
+  }
 
   final VendorApi api;
   final String storeId;
+  final LocalStore cache;
 
   /// A safety net under the live connection, which can drop silently.
   final Duration pollEvery;
@@ -24,12 +38,21 @@ class OrdersState extends ChangeNotifier {
   StreamSubscription<void>? _live;
   Timer? _poll;
   bool _refreshing = false;
+
+  /// When the saved board on screen was fetched; null once a fetch in this
+  /// session has succeeded.
+  DateTime? _savedAt;
+  bool _fresh = false;
   bool _refreshAgain = false;
 
   bool get loading => _loading;
 
   /// Set when the last refresh failed; the board keeps its last good data.
   String? get loadError => _loadError;
+
+  /// Set while the board is the one saved on the phone, not yet confirmed
+  /// by the server: when it was fetched.
+  DateTime? get savedAt => _fresh ? null : _savedAt;
 
   void start() {
     refresh();
@@ -49,6 +72,8 @@ class OrdersState extends ChangeNotifier {
         try {
           _orders = await api.fetchOrders(storeId);
           _loadError = null;
+          _fresh = true;
+          _save();
         } catch (e) {
           _loadError = friendlyError(e);
         }
@@ -82,7 +107,9 @@ class OrdersState extends ChangeNotifier {
   List<VendorOrder> get closed => [...at(OrderStage.cancelled), ...at(OrderStage.missed)];
 
   /// True while any order is waiting for an answer: the alert rings.
-  bool get ringing => at(OrderStage.incoming).isNotEmpty;
+  /// Never from a saved board: its incoming orders may already have been
+  /// answered or timed out, and a false alarm teaches people to ignore it.
+  bool get ringing => _fresh && at(OrderStage.incoming).isNotEmpty;
 
   VendorOrder? byId(String id) {
     for (final o in _orders) {
@@ -118,7 +145,17 @@ class OrdersState extends ChangeNotifier {
 
   void dismiss(String orderId) {
     _dismissed.add(orderId);
+    cache.saveDismissed(storeId, _dismissed);
     notifyListeners();
+  }
+
+  void _save() {
+    cache.saveOrders(storeId, _orders);
+    // Forget dismissals for orders that have left the board.
+    final ids = {for (final o in _orders) o.id};
+    final before = _dismissed.length;
+    _dismissed.retainWhere(ids.contains);
+    if (_dismissed.length != before) cache.saveDismissed(storeId, _dismissed);
   }
 
   Future<void> _act(String orderId, Future<void> Function() action) async {

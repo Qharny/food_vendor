@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:food_vendor/models/menu_item.dart';
+import 'package:food_vendor/models/opening_hours.dart';
+import 'package:food_vendor/models/review.dart';
 import 'package:food_vendor/models/store_info.dart';
 import 'package:food_vendor/models/vendor_order.dart';
 import 'package:food_vendor/services/order_alert.dart';
@@ -26,6 +28,7 @@ class FakeVendorApi implements VendorApi {
   final Map<String, String> storeIdForPhone;
   final List<Map<String, dynamic>> orders;
   List<MenuItem> menu;
+  List<Review> reviews = [];
   StoreInfo store = const StoreInfo(id: 'store-1', name: 'Auntie Ama Chop Bar', category: 'Local', deliveryFee: 10, isOpen: true);
 
   int _ids = 0;
@@ -47,6 +50,27 @@ class FakeVendorApi implements VendorApi {
   }
 
   Map<String, dynamic> _order(String id) => orders.firstWhere((o) => o['id'] == id);
+
+  @override
+  Future<List<VendorOrder>> fetchSales(String storeId, DateTime since) => _call('fetchSales', () => [
+        for (final r in orders)
+          if (VendorOrder.fromRow(r) case final o when o.collected && !o.createdAt.isBefore(since)) o,
+      ]);
+
+  @override
+  Future<StoreInfo> setHours(OpeningHours hours, {required bool autoOpen}) => _call('setHours', () {
+        if (autoOpen && !hours.anyOpenDay) {
+          throw const PostgrestException(message: 'Open at least one day to open and close automatically.');
+        }
+        store = StoreInfo.fromRow({...store.toRow(), 'opening_hours': hours.toJson(), 'auto_open': autoOpen});
+        return store;
+      });
+
+  @override
+  Future<List<Review>> fetchReviews(String storeId, List<String> itemIds) => _call('fetchReviews', () => [
+        for (final r in reviews)
+          if (r.foodItemId == null || itemIds.contains(r.foodItemId)) r,
+      ]);
 
   @override
   bool get signedIn => signedInAs != null;

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_shell.dart';
 import 'screens/no_store_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'services/local_store.dart';
 import 'services/order_alert.dart';
 import 'services/vendor_api.dart';
 import 'state/connection.dart';
@@ -15,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final api = await SupabaseVendorApi.connect();
-    runApp(VendorApp(api: api, connection: Connection.device()));
+    runApp(VendorApp(api: api, connection: Connection.device(), cache: await _openCache()));
   } catch (e) {
     runApp(MaterialApp(
       theme: buildTheme(),
@@ -24,11 +25,29 @@ Future<void> main() async {
   }
 }
 
+/// The on-device store. If the platform can't open it, the app still runs,
+/// just without remembering anything between launches.
+Future<LocalStore> _openCache() async {
+  try {
+    return await LocalStore.open();
+  } catch (_) {
+    return LocalStore.memory();
+  }
+}
+
 class VendorApp extends StatelessWidget {
-  const VendorApp({super.key, required this.api, required this.connection, this.alert, this.keepAwake = true});
+  VendorApp({
+    super.key,
+    required this.api,
+    required this.connection,
+    LocalStore? cache,
+    this.alert,
+    this.keepAwake = true,
+  }) : cache = cache ?? LocalStore.memory();
 
   final VendorApi api;
   final Connection connection;
+  final LocalStore cache;
 
   /// Test hooks: a silent alert, and no wakelock.
   final OrderAlert? alert;
@@ -39,8 +58,9 @@ class VendorApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<VendorApi>.value(value: api),
+        Provider<LocalStore>.value(value: cache),
         ChangeNotifierProvider<Connection>.value(value: connection),
-        ChangeNotifierProvider(create: (_) => Session(api)),
+        ChangeNotifierProvider(create: (_) => Session(api, cache: cache)),
       ],
       child: MaterialApp(
         title: 'FoodHub Vendor',

@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../utils/error_message.dart';
 import '../utils/format.dart';
 import 'every_second.dart';
+import 'visuals.dart';
 
 /// Stage colours: ink for text and the band's tint behind it.
 (Color, Color) stageColours(OrderStage stage) => switch (stage) {
@@ -17,11 +18,6 @@ import 'every_second.dart';
       OrderStage.ready => (AppColors.ready, AppColors.readyTint),
       _ => (AppColors.closed, AppColors.closedTint),
     };
-
-/// "2× Jollof rice, 1× Kelewele"
-String itemSummary(VendorOrder order, MenuState menu) => [
-      for (final l in order.activeLines) '${l.quantity}× ${menu.byId(l.foodItemId)?.name ?? 'Item'}',
-    ].join(', ');
 
 /// One order on the board, like a kitchen docket: the code and the clock
 /// on a coloured band, what to make underneath.
@@ -59,7 +55,15 @@ class OrderTicket extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 12,
                 children: [
-                  Text(order.code, style: text.titleLarge?.copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(stageIcon(order.stage), color: ink, size: 26),
+                      const SizedBox(width: 8),
+                      Text(order.code,
+                          style: text.titleLarge?.copyWith(color: ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                    ],
+                  ),
                   _Clock(order: order, colour: ink),
                 ],
               ),
@@ -69,21 +73,52 @@ class OrderTicket extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    itemSummary(order, menu),
-                    style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600, height: 1.3),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    [
-                      '${order.itemCount} ${order.itemCount == 1 ? 'item' : 'items'}',
-                      cedis(order.subtotal),
-                      if (hasNotes) 'Has notes',
-                      if (order.stage == OrderStage.ready) order.riderAssigned ? 'Rider coming' : 'Finding a rider',
-                    ].join('  ·  '),
-                    style: text.bodySmall,
+                  // Each dish with its photo and a big count, so the kitchen
+                  // can work from the pictures.
+                  for (final line in order.activeLines.take(_shownLines))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          FoodPhoto(url: menu.byId(line.foodItemId)?.imageUrl, size: 44),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 40,
+                            child: Text('${line.quantity}×',
+                                style: text.titleLarge?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+                          ),
+                          Expanded(
+                            child: Text(
+                              menu.byId(line.foodItemId)?.name ?? 'Item',
+                              style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (order.activeLines.length > _shownLines)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8, left: 56),
+                      child: Text('+ ${order.activeLines.length - _shownLines} more', style: text.bodyMedium),
+                    ),
+                  const SizedBox(height: 2),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(cedis(order.subtotal), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      PaymentTag(order: order),
+                      if (hasNotes) const _Fact(icon: Icons.sticky_note_2_outlined, label: 'Notes', colour: AppColors.preparing),
+                      if (order.stage == OrderStage.ready)
+                        _Fact(
+                          icon: Icons.two_wheeler,
+                          label: order.riderAssigned ? 'Rider coming' : 'Finding a rider',
+                          colour: AppColors.inkSoft,
+                        ),
+                    ],
                   ),
                   if (order.stage == OrderStage.preparing) ...[
                     const SizedBox(height: 12),
@@ -95,6 +130,29 @@ class OrderTicket extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+const _shownLines = 3;
+
+/// A small icon with a word, for the ticket's footer.
+class _Fact extends StatelessWidget {
+  const _Fact({required this.icon, required this.label, required this.colour});
+
+  final IconData icon;
+  final String label;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20, color: colour),
+        const SizedBox(width: 4),
+        Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colour, fontWeight: FontWeight.w600)),
+      ],
     );
   }
 }
@@ -146,7 +204,14 @@ class _MarkReadyButton extends StatelessWidget {
       child: FilledButton(
         style: FilledButton.styleFrom(backgroundColor: AppColors.ready),
         onPressed: busy || !online ? null : () => markReady(context, order),
-        child: Text(busy ? 'Saving…' : 'Mark ready'),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.takeout_dining),
+            const SizedBox(width: 8),
+            Text(busy ? 'Saving…' : 'Mark ready'),
+          ],
+        ),
       ),
     );
   }

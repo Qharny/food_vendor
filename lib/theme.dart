@@ -30,6 +30,9 @@ class AppColors {
   static const closedTint = Color(0xFFF1F2F4);
 
   static const caution = Color(0xFFB45309);
+
+  /// Rating stars: warm enough to read as gold, dark enough on white.
+  static const star = Color(0xFFD97706);
 }
 
 class AppRadius {

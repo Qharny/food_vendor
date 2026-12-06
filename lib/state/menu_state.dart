@@ -1,16 +1,26 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/menu_item.dart';
+import '../services/local_store.dart';
 import '../services/vendor_api.dart';
 import '../utils/error_message.dart';
 
 /// The store's menu: in-stock switches and prices. Adding or removing items
 /// is done by FoodHub from the admin dashboard.
 class MenuState extends ChangeNotifier {
-  MenuState(this.api, this.storeId);
+  /// Starts from the menu saved last time, if there is one, so the screen
+  /// isn't empty while [load] fetches.
+  MenuState(this.api, this.storeId, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
+    final saved = this.cache.menu(storeId);
+    if (saved != null) {
+      _items = saved;
+      _loading = false;
+    }
+  }
 
   final VendorApi api;
   final String storeId;
+  final LocalStore cache;
 
   List<MenuItem> _items = const [];
   bool _loading = true;
@@ -24,7 +34,7 @@ class MenuState extends ChangeNotifier {
 
   Future<void> load() async {
     try {
-      _items = await api.fetchMenu(storeId);
+      _set(await api.fetchMenu(storeId));
       _loadError = null;
     } catch (e) {
       _loadError = friendlyError(e);
@@ -83,7 +93,7 @@ class MenuState extends ChangeNotifier {
       available: available,
     );
     final exists = _items.any((i) => i.id == saved.id);
-    _items = exists ? [for (final i in _items) i.id == saved.id ? saved : i] : [..._items, saved];
+    _set(exists ? [for (final i in _items) i.id == saved.id ? saved : i] : [..._items, saved]);
     notifyListeners();
     return saved;
   }
@@ -91,7 +101,7 @@ class MenuState extends ChangeNotifier {
   /// Throws on failure (for example, the item is in an unfinished order).
   Future<void> delete(String itemId) async {
     await api.deleteItem(itemId);
-    _items = [for (final i in _items) if (i.id != itemId) i];
+    _set([for (final i in _items) if (i.id != itemId) i]);
     notifyListeners();
   }
 
@@ -104,13 +114,14 @@ class MenuState extends ChangeNotifier {
   /// Marks items sold out locally after the orders screen switched them off.
   void markSoldOut(Iterable<String> itemIds) {
     final ids = itemIds.toSet();
-    _items = [
-      for (final i in _items)
-        ids.contains(i.id)
-            ? i.copyWith(available: false)
-            : i,
-    ];
+    _set([for (final i in _items) ids.contains(i.id) ? i.copyWith(available: false) : i]);
     notifyListeners();
+  }
+
+  /// Replaces the menu and saves it for the next launch.
+  void _set(List<MenuItem> items) {
+    _items = items;
+    cache.saveMenu(storeId, items);
   }
 
   Future<void> _update(String itemId, Future<MenuItem> Function() call) async {
@@ -118,7 +129,7 @@ class MenuState extends ChangeNotifier {
     notifyListeners();
     try {
       final updated = await call();
-      _items = [for (final i in _items) i.id == itemId ? updated : i];
+      _set([for (final i in _items) i.id == itemId ? updated : i]);
     } finally {
       _busy.remove(itemId);
       notifyListeners();

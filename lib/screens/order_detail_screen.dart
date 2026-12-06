@@ -10,6 +10,7 @@ import '../utils/error_message.dart';
 import '../utils/format.dart';
 import '../widgets/every_second.dart';
 import '../widgets/order_ticket.dart';
+import '../widgets/visuals.dart';
 
 const prepChoices = [10, 20, 30, 45];
 
@@ -24,7 +25,15 @@ class OrderDetailScreen extends StatefulWidget {
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
-  int _prep = 20;
+  late int _prep;
+
+  @override
+  void initState() {
+    super.initState();
+    // Kitchens tend to quote the same time: start from the last one used.
+    final last = context.read<OrdersState>().cache.prepMinutes;
+    _prep = prepChoices.contains(last) ? last! : 20;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,15 +149,18 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final name = context.select<MenuState, String>((m) => m.byId(line.foodItemId)?.name ?? 'Item');
+    final photo = context.select<MenuState, String?>((m) => m.byId(line.foodItemId)?.imageUrl);
     final struck = line.cancelled ? const TextStyle(decoration: TextDecoration.lineThrough, color: AppColors.inkSoft) : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          FoodPhoto(url: photo, size: 64, dimmed: line.cancelled),
+          const SizedBox(width: 12),
           SizedBox(
             width: 48,
-            child: Text('${line.quantity}×', style: text.titleLarge?.merge(struck)),
+            child: Text('${line.quantity}×', style: text.headlineMedium?.merge(struck)),
           ),
           Expanded(
             child: Column(
@@ -285,8 +297,10 @@ class _Actions extends StatelessWidget {
 
   Future<void> _accept(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    final orders = context.read<OrdersState>();
     try {
-      await context.read<OrdersState>().accept(order.id, prep);
+      await orders.accept(order.id, prep);
+      orders.cache.setPrepMinutes(prep);
       messenger.showSnackBar(SnackBar(content: Text('${order.code} accepted. Ready in $prep min.')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(friendlyError(e))));
