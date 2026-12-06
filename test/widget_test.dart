@@ -53,8 +53,8 @@ void main() {
 
   testWidgets('a number with no store gets told what to do', (tester) async {
     await _launch(tester, FakeVendorApi(signedInAs: '+233559999999'));
-    expect(find.text('This number has no store'), findsOneWidget);
-    expect(find.textContaining('Ask FoodHub to add it'), findsOneWidget);
+    expect(find.text('Open your store'), findsOneWidget);
+    expect(find.textContaining("doesn't have a store yet"), findsOneWidget);
   });
 
   testWidgets('a new order rings until it is accepted, then can be marked ready', (tester) async {

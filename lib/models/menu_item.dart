@@ -5,6 +5,7 @@ class MenuItem {
   final double price;
   final bool available;
   final String? imageUrl;
+  final String? description;
 
   const MenuItem({
     required this.id,
@@ -13,6 +14,7 @@ class MenuItem {
     required this.price,
     required this.available,
     this.imageUrl,
+    this.description,
   });
 
   factory MenuItem.fromRow(Map<String, dynamic> row) {
@@ -24,6 +26,17 @@ class MenuItem {
       price: (row['price'] as num?)?.toDouble() ?? 0,
       available: row['is_available'] as bool? ?? true,
       imageUrl: row['image_url'] as String?,
+      description: row['description'] as String?,
     );
   }
+
+  MenuItem copyWith({bool? available}) => MenuItem(
+        id: id,
+        name: name,
+        category: category,
+        price: price,
+        available: available ?? this.available,
+        imageUrl: imageUrl,
+        description: description,
+      );
 }

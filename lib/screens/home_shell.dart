@@ -1,16 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../models/store_info.dart';
 import '../models/vendor_order.dart';
 import '../services/order_alert.dart';
 import '../services/vendor_api.dart';
 import '../state/menu_state.dart';
 import '../state/orders_state.dart';
+import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/offline_banner.dart';
 import 'menu_screen.dart';
 import 'orders_screen.dart';
+import 'setup_screen.dart';
 import 'store_screen.dart';
 
 /// The signed-in app: Orders, Menu and Store tabs, the new-order alert,
@@ -32,6 +37,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final OrdersState _orders;
   late final MenuState _menu;
   late final OrderAlert _alert;
+  late final Timer _storeRefresh;
   int _tab = 0;
 
   @override
@@ -44,6 +50,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _orders.addListener(_syncAlert);
     WidgetsBinding.instance.addObserver(this);
     if (widget.keepAwake) WakelockPlus.enable();
+    // Picks up FoodHub's side: probation ending, an automatic close or a pause.
+    _storeRefresh = Timer.periodic(const Duration(minutes: 2), (_) => context.read<Session>().refreshStore());
   }
 
   void _syncAlert() {
@@ -62,12 +70,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _orders.refresh();
       _menu.load();
+      context.read<Session>().refreshStore();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _storeRefresh.cancel();
     _orders.removeListener(_syncAlert);
     _orders.dispose();
     _menu.dispose();
@@ -85,6 +95,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _menu),
       ],
       child: Builder(builder: (context) {
+        // A new store sets up first; the order board comes once it's live.
+        final draft = context.select<Session, bool>((s) => s.store?.status == StoreStatus.draft);
+        if (draft) return const SetupScreen();
         final incoming = context.select<OrdersState, int>((o) => o.at(OrderStage.incoming).length);
         final soldOut = context.select<MenuState, int>((m) => m.soldOutCount);
         return Scaffold(

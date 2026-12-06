@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_shell.dart';
+import 'screens/no_store_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'services/order_alert.dart';
 import 'services/vendor_api.dart';
@@ -68,14 +69,7 @@ class _Gate extends StatelessWidget {
       case SessionPhase.signedOut:
         return const SignInScreen();
       case SessionPhase.notLinked:
-        return MessageScreen(
-          title: 'This number has no store',
-          body: '${session.message}\n\nSigned in as ${session.phone ?? 'unknown'}.',
-          primaryLabel: 'Try again',
-          onPrimary: session.link,
-          secondaryLabel: 'Use another number',
-          onSecondary: session.signOut,
-        );
+        return const NoStoreScreen();
       case SessionPhase.failed:
         return MessageScreen(
           title: "Couldn't open your store",

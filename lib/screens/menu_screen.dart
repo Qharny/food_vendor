@@ -8,9 +8,23 @@ import '../state/menu_state.dart';
 import '../theme.dart';
 import '../utils/error_message.dart';
 import '../utils/format.dart';
+import 'item_editor_screen.dart';
 
-/// Switch items off when they run out; fix a price. New items, photos and
-/// descriptions are added by FoodHub.
+/// Opens the item editor with this screen's menu state.
+Future<void> openItemEditor(BuildContext context, MenuItem? item) {
+  final menu = context.read<MenuState>();
+  return Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ChangeNotifierProvider.value(
+        value: menu,
+        child: ItemEditorScreen(item: item),
+      ),
+    ),
+  );
+}
+
+/// The store's menu: switch items off when they run out, change a price,
+/// or tap an item to edit it. New items come from the Add button.
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
 
@@ -39,14 +53,14 @@ class _MenuScreenState extends State<MenuScreen> {
         action: TextButton(onPressed: menu.load, child: const Text('Try again')),
       );
     } else if (menu.items.isEmpty) {
-      body = const _Empty(text: 'Your menu is empty. FoodHub adds your items. Call them from the Store tab.');
+      body = const _Empty(text: 'Your menu is empty. Tap "Add item" to put up your first dish.');
     } else if (groups.isEmpty) {
       body = const _Empty(text: 'Everything is in stock.');
     } else {
       body = RefreshIndicator(
         onRefresh: menu.load,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: 96),
           children: [
             for (final g in groups) ...[
               Padding(
@@ -76,6 +90,16 @@ class _MenuScreenState extends State<MenuScreen> {
         ],
       ),
       body: body,
+      floatingActionButton: menu.loading
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('add-item'),
+              onPressed: () => openItemEditor(context, null),
+              backgroundColor: AppColors.brandInk,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: const Text('Add item'),
+            ),
     );
   }
 }
@@ -100,19 +124,25 @@ class _ItemRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: text.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: item.available ? AppColors.ink : AppColors.inkSoft,
-                  ),
+            child: InkWell(
+              onTap: () => openItemEditor(context, item),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: text.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: item.available ? AppColors.ink : AppColors.inkSoft,
+                      ),
+                    ),
+                    if (!item.available) Text('Sold out. Customers can\'t order it.', style: text.bodySmall),
+                  ],
                 ),
-                if (!item.available) Text('Sold out. Customers can\'t order it.', style: text.bodySmall),
-              ],
+              ),
             ),
           ),
           Tooltip(
@@ -120,7 +150,13 @@ class _ItemRow extends StatelessWidget {
             child: TextButton(
               onPressed: enabled ? () => _editPrice(context) : null,
               style: TextButton.styleFrom(foregroundColor: AppColors.ink, minimumSize: const Size(72, 48)),
-              child: Text(cedis(item.price), style: const TextStyle(decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted)),
+              child: Text(
+                cedis(item.price),
+                style: const TextStyle(
+                  decoration: TextDecoration.underline,
+                  decorationStyle: TextDecorationStyle.dotted,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 4),
@@ -149,7 +185,10 @@ class _ItemRow extends StatelessWidget {
   Future<void> _editPrice(BuildContext context) async {
     final menu = context.read<MenuState>();
     final messenger = ScaffoldMessenger.of(context);
-    final price = await showDialog<double>(context: context, builder: (_) => _PriceDialog(item: item));
+    final price = await showDialog<double>(
+      context: context,
+      builder: (_) => _PriceDialog(item: item),
+    );
     if (price == null || price == item.price) return;
     try {
       await menu.setPrice(item.id, price);

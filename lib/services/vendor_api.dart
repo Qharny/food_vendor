@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -44,6 +45,45 @@ abstract class VendorApi {
 
   Future<List<MenuItem>> fetchMenu(String storeId);
   Future<MenuItem> setItem(String itemId, {double? price, bool? available});
+
+  /// Starts a draft store for the signed-in phone and links it.
+  Future<StoreInfo> createStore({
+    required String name,
+    required String category,
+    required String ownerName,
+    String? description,
+  });
+
+  /// Null keeps a value; an empty description or landmark clears it.
+  Future<StoreInfo> updateStore({
+    String? name,
+    String? category,
+    String? ownerName,
+    String? description,
+    String? location,
+    double? latitude,
+    double? longitude,
+    String? imageUrl,
+    String? storefrontImageUrl,
+  });
+
+  /// Publishes the draft. Throws listing what's missing.
+  Future<StoreInfo> goLive();
+
+  /// Adds an item when [itemId] is null, otherwise edits it.
+  Future<MenuItem> saveItem({
+    String? itemId,
+    String? name,
+    double? price,
+    String? category,
+    String? description,
+    String? imageUrl,
+    bool? available,
+  });
+  Future<void> deleteItem(String itemId);
+
+  /// Uploads a photo to the store's folder and returns its public URL.
+  Future<String> uploadImage(String storeId, Uint8List bytes, String extension);
 }
 
 class SupabaseVendorApi implements VendorApi {
@@ -99,7 +139,8 @@ class SupabaseVendorApi implements VendorApi {
   Future<StoreInfo> fetchStore(String storeId) async {
     final row = await _client
         .from('stores')
-        .select('id, name, category, location, delivery_fee, min_order, is_open')
+        .select('id, name, category, owner_name, description, location, latitude, longitude, image_url, '
+            'storefront_image_url, delivery_fee, min_order, is_open, status, probation, suspended_reason')
         .eq('id', storeId)
         .single();
     return StoreInfo.fromRow(row);
@@ -159,7 +200,7 @@ class SupabaseVendorApi implements VendorApi {
   Future<List<MenuItem>> fetchMenu(String storeId) async {
     final rows = await _client
         .from('food_items')
-        .select('id, name, category, price, is_available, image_url')
+        .select('id, name, category, price, is_available, image_url, description')
         .eq('store_id', storeId)
         .order('name');
     return [for (final r in rows) MenuItem.fromRow(r)];
@@ -173,6 +214,87 @@ class SupabaseVendorApi implements VendorApi {
       'p_is_available': available,
     }));
     return MenuItem.fromRow(row);
+  }
+
+  @override
+  Future<StoreInfo> createStore({
+    required String name,
+    required String category,
+    required String ownerName,
+    String? description,
+  }) async {
+    final row = _single(await _client.rpc('vendor_create_store', params: {
+      'p_name': name,
+      'p_category': category,
+      'p_owner_name': ownerName,
+      'p_description': description,
+    }));
+    return StoreInfo.fromRow(row);
+  }
+
+  @override
+  Future<StoreInfo> updateStore({
+    String? name,
+    String? category,
+    String? ownerName,
+    String? description,
+    String? location,
+    double? latitude,
+    double? longitude,
+    String? imageUrl,
+    String? storefrontImageUrl,
+  }) async {
+    final row = _single(await _client.rpc('vendor_update_store', params: {
+      'p_name': name,
+      'p_category': category,
+      'p_owner_name': ownerName,
+      'p_description': description,
+      'p_location': location,
+      'p_latitude': latitude,
+      'p_longitude': longitude,
+      'p_image_url': imageUrl,
+      'p_storefront_image_url': storefrontImageUrl,
+    }));
+    return StoreInfo.fromRow(row);
+  }
+
+  @override
+  Future<StoreInfo> goLive() async => StoreInfo.fromRow(_single(await _client.rpc('vendor_go_live')));
+
+  @override
+  Future<MenuItem> saveItem({
+    String? itemId,
+    String? name,
+    double? price,
+    String? category,
+    String? description,
+    String? imageUrl,
+    bool? available,
+  }) async {
+    final row = _single(await _client.rpc('vendor_save_item', params: {
+      'p_item_id': itemId,
+      'p_name': name,
+      'p_price': price,
+      'p_category': category,
+      'p_description': description,
+      'p_image_url': imageUrl,
+      'p_is_available': available,
+    }));
+    return MenuItem.fromRow(row);
+  }
+
+  @override
+  Future<void> deleteItem(String itemId) => _client.rpc('vendor_delete_item', params: {'p_item_id': itemId});
+
+  @override
+  Future<String> uploadImage(String storeId, Uint8List bytes, String extension) async {
+    final ext = extension.toLowerCase() == 'png' ? 'png' : 'jpg';
+    // A new name each time: the CDN caches public URLs.
+    final path = '$storeId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    final bucket = _client.storage.from('store-images');
+    await bucket.uploadBinary(path, bytes,
+        fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
+    return bucket.getPublicUrl(path);
   }
 
   /// A function returning one row comes back as a map (or, from some
