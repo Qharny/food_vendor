@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Calls an RPC that accepts `p_idempotency_key`, so a retry can never do
@@ -43,14 +44,28 @@ Future<dynamic> idempotentRpc(SupabaseClient client, String fn, Map<String, dyna
   }
 }
 
-/// Keys for requests that haven't had an answer yet, by intent.
+/// Keys for requests that haven't had an answer yet.
+///
+/// One per function: sending a different request to the same function
+/// (another cart, another item) drops the earlier unanswered key, so coming
+/// back to that earlier request later counts as a new one.
 class IdempotencyKeys {
-  static final Map<String, String> _pending = {};
+  static final Map<String, ({String intent, String key})> _pending = {};
   static final Random _random = Random.secure();
 
-  static String forIntent(String intent) => _pending.putIfAbsent(intent, newKey);
+  static String forIntent(String intent) {
+    final fn = intent.split(':').first;
+    final current = _pending[fn];
+    if (current != null && current.intent == intent) return current.key;
+    final key = newKey();
+    _pending[fn] = (intent: intent, key: key);
+    return key;
+  }
 
-  static void done(String intent) => _pending.remove(intent);
+  static void done(String intent) {
+    final fn = intent.split(':').first;
+    if (_pending[fn]?.intent == intent) _pending.remove(fn);
+  }
 
   @visibleForTesting
   static void reset() => _pending.clear();
@@ -69,9 +84,12 @@ class IdempotencyKeys {
 /// No answer from the server: the request may or may not have gone through.
 bool isTransientError(Object e) {
   if (e is TimeoutException) return true;
-  // By name, so this works on every platform without importing dart:io or
-  // package:http directly.
-  const names = {'SocketException', 'ClientException', 'HandshakeException', 'HttpException'};
+  // package:http reports network failures as ClientException or a
+  // subclass of it (_ClientSocketException on mobile).
+  if (e is http.ClientException) return true;
+  // Raw socket and TLS failures from dart:io, matched by name so this
+  // also compiles for the web.
+  const names = {'SocketException', 'HandshakeException', 'HttpException'};
   if (names.contains(e.runtimeType.toString())) return true;
   if (e is PostgrestException) {
     // Gateway errors: the database may have finished the work.

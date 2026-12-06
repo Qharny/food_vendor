@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:food_vendor/services/idempotent_rpc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -47,4 +48,20 @@ void main() {
     );
     expect(calls, 1);
   });
+
+  test('going back to an earlier unanswered request gets a new key', () {
+    final tea = IdempotencyKeys.forIntent('vendor_save_item:{"name":"Tea"}');
+    IdempotencyKeys.forIntent('vendor_save_item:{"name":"Coffee"}');
+    expect(IdempotencyKeys.forIntent('vendor_save_item:{"name":"Tea"}'), isNot(tea));
+  });
+
+  test('network failures from package:http count as transient, subclasses too', () {
+    expect(isTransientError(http.ClientException('Connection reset')), isTrue);
+    expect(isTransientError(_SocketLikeClientException('Failed host lookup')), isTrue);
+  });
+}
+
+/// Like package:http's private _ClientSocketException.
+class _SocketLikeClientException extends http.ClientException {
+  _SocketLikeClientException(super.message);
 }
