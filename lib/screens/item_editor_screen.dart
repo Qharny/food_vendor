@@ -33,6 +33,10 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
   String? _error;
   bool _busy = false;
 
+  /// The item as saved, once it has been: a new item whose labels failed is
+  /// already on the menu, so trying again must edit it, not add another.
+  late MenuItem? _saved = widget.item;
+
   bool get _isNew => widget.item == null;
 
   @override
@@ -67,16 +71,23 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
     });
     try {
       await menu.save(
-        itemId: widget.item?.id,
+        itemId: _saved?.id,
         name: name,
         price: (price! * 100).round() / 100,
         category: section,
         description: _about.text.trim(),
-        imageUrl: _photo != widget.item?.imageUrl ? _photo : null,
+        imageUrl: _photo != _saved?.imageUrl ? _photo : null,
         available: _available,
         diets: _diets,
       );
       navigator.pop(true);
+    } on LabelsNotSaved catch (e) {
+      if (mounted) {
+        setState(() {
+          _saved = e.item;
+          _error = 'The item is saved, but its dietary labels aren\'t: ${friendlyError(e.cause)} Tap Save to try again.';
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));
     } finally {

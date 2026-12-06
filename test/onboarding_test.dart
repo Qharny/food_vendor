@@ -8,6 +8,7 @@ import 'package:food_vendor/screens/location_screen.dart';
 import 'package:food_vendor/services/device.dart';
 import 'package:food_vendor/state/connection.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'fake_api.dart';
 
@@ -146,6 +147,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.calls, contains('saveItem:jollof:Jollof with chicken:32.0:Rice'));
     expect(find.text('Jollof with chicken'), findsOneWidget);
+  });
+
+  testWidgets('a new item whose labels fail is not added twice on retry', (tester) async {
+    final api = FakeVendorApi(signedInAs: '+233241234567', menu: [...sampleMenu]);
+    await _launch(tester, api);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-item')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('item-name')), 'Red red');
+    await tester.enterText(find.byKey(const Key('item-price')), '20');
+    await tester.enterText(find.byKey(const Key('item-section')), 'Beans');
+    await _scrollTo(tester, find.byKey(const Key('diet-vegan')));
+    await tester.tap(find.byKey(const Key('diet-vegan')));
+    api.failNextDiets = PostgrestException(message: 'Network down');
+    await _scrollTo(tester, find.byKey(const Key('save-item')));
+    await tester.tap(find.byKey(const Key('save-item')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('dietary labels aren'), findsOneWidget);
+    expect(api.menu.where((m) => m.name == 'Red red'), hasLength(1));
+
+    await _scrollTo(tester, find.byKey(const Key('save-item')));
+    await tester.tap(find.byKey(const Key('save-item')));
+    await tester.pumpAndSettle();
+    final redRed = api.menu.where((m) => m.name == 'Red red').toList();
+    expect(redRed, hasLength(1));
+    expect(redRed.single.diets, {'vegan', 'vegetarian'});
   });
 
   testWidgets('label an item vegan, which also makes it vegetarian', (tester) async {

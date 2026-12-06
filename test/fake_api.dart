@@ -34,6 +34,9 @@ class FakeVendorApi implements VendorApi {
   int _ids = 0;
   final calls = <String>[];
   Object? failNext;
+
+  /// Fails the next setItemDiets only (the item save before it succeeds).
+  Object? failNextDiets;
   final _auth = StreamController<bool>.broadcast();
   final _changes = StreamController<void>.broadcast();
 
@@ -270,6 +273,11 @@ class FakeVendorApi implements VendorApi {
 
   @override
   Future<MenuItem> setItemDiets(String itemId, Set<String> diets) => _call('setItemDiets:$itemId:${diets.join(',')}', () {
+        final f = failNextDiets;
+        if (f != null) {
+          failNextDiets = null;
+          throw f;
+        }
         final old = menu.firstWhere((m) => m.id == itemId);
         final item = MenuItem(
           id: old.id,

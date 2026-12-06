@@ -80,7 +80,8 @@ class MenuState extends ChangeNotifier {
 
   /// Adds an item (no [itemId]) or edits one, then sets its dietary labels
   /// if [diets] differ from what it has. Throws on failure; if only the
-  /// labels fail, the rest is already saved and shown.
+  /// labels fail it throws [LabelsNotSaved] carrying the saved item, so a
+  /// retry edits that item instead of adding it again.
   Future<MenuItem> save({
     String? itemId,
     String? name,
@@ -102,7 +103,11 @@ class MenuState extends ChangeNotifier {
     );
     _put(saved);
     if (diets != null && !setEquals(diets, saved.diets)) {
-      saved = await api.setItemDiets(saved.id, diets);
+      try {
+        saved = await api.setItemDiets(saved.id, diets);
+      } catch (e) {
+        throw LabelsNotSaved(saved, e);
+      }
       _put(saved);
     }
     return saved;
@@ -151,4 +156,15 @@ class MenuState extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+/// The item saved but its dietary labels didn't.
+class LabelsNotSaved implements Exception {
+  LabelsNotSaved(this.item, this.cause);
+
+  final MenuItem item;
+  final Object cause;
+
+  @override
+  String toString() => 'LabelsNotSaved: $cause';
 }
