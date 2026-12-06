@@ -27,6 +27,16 @@ enum SessionPhase {
   failed,
 }
 
+/// Thrown by a store action whose reply came back after its account signed
+/// out (or another signed in). Nothing was kept on the phone; the change may
+/// still have reached the server.
+class SessionEnded implements Exception {
+  const SessionEnded();
+
+  @override
+  String toString() => 'You were signed out before this finished.';
+}
+
 /// Who is signed in and which store they run.
 class Session extends ChangeNotifier {
   Session(this.api, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
@@ -121,10 +131,12 @@ class Session extends ChangeNotifier {
     return true;
   }
 
-  /// Runs a store request and keeps its answer if the session is unchanged.
-  Future<bool> _request(Future<StoreInfo> Function() call) async {
+  /// Runs a store request and keeps its answer, or throws [SessionEnded]
+  /// if the session that made it has ended, so callers never report
+  /// success for a reply that was dropped.
+  Future<void> _request(Future<StoreInfo> Function() call) async {
     final asked = _ask();
-    return _keep(asked, await call());
+    if (!_keep(asked, await call())) throw const SessionEnded();
   }
 
   /// link_vendor_account's "no store for this number" (FH404; older
@@ -139,11 +151,9 @@ class Session extends ChangeNotifier {
     required String ownerName,
     String? description,
   }) async {
-    if (!await _request(
+    await _request(
       () => api.createStore(name: name, category: category, ownerName: ownerName, description: description),
-    )) {
-      return;
-    }
+    );
     _message = null;
     _set(SessionPhase.linked);
   }
@@ -160,7 +170,7 @@ class Session extends ChangeNotifier {
     String? imageUrl,
     String? storefrontImageUrl,
   }) async {
-    if (await _request(() => api.updateStore(
+    await _request(() => api.updateStore(
       name: name,
       category: category,
       ownerName: ownerName,
@@ -170,9 +180,8 @@ class Session extends ChangeNotifier {
       longitude: longitude,
       imageUrl: imageUrl,
       storefrontImageUrl: storefrontImageUrl,
-    ))) {
-      notifyListeners();
-    }
+    ));
+    notifyListeners();
   }
 
   /// Uploads a photo for this store and returns its URL. Throws on failure.
@@ -180,12 +189,14 @@ class Session extends ChangeNotifier {
 
   /// Saves opening hours. Throws on failure.
   Future<void> setHours(OpeningHours hours, {required bool autoOpen}) async {
-    if (await _request(() => api.setHours(hours, autoOpen: autoOpen))) notifyListeners();
+    await _request(() => api.setHours(hours, autoOpen: autoOpen));
+    notifyListeners();
   }
 
   /// Publishes the draft. Throws, naming what's missing, on failure.
   Future<void> goLive() async {
-    if (await _request(() => api.goLive())) notifyListeners();
+    await _request(() => api.goLive());
+    notifyListeners();
   }
 
   /// Picks up changes made elsewhere: probation ending, a suspension, an
@@ -194,13 +205,15 @@ class Session extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
     try {
-      if (await _request(() => api.fetchStore(store.id))) notifyListeners();
+      await _request(() => api.fetchStore(store.id));
+      notifyListeners();
     } catch (_) {}
   }
 
   /// Opens or closes the store for new orders. Throws on failure.
   Future<void> setOpen(bool open) async {
-    if (await _request(() => api.setOpen(open))) notifyListeners();
+    await _request(() => api.setOpen(open));
+    notifyListeners();
   }
 
   Future<void> signOut() => api.signOut();

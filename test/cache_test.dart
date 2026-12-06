@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_vendor/models/opening_hours.dart';
 import 'package:food_vendor/models/store_info.dart';
 import 'package:food_vendor/models/vendor_order.dart';
 import 'package:food_vendor/services/local_store.dart';
@@ -104,6 +105,18 @@ void main() {
       expect(cache.store('+233201111111')?.id, 'store-2');
       expect(cache.store('+233241234567'), isNull);
     });
+  });
+
+  test('a save whose reply lands after sign-out fails instead of reporting success', () async {
+    final api = FakeVendorApi(signedInAs: '+233241234567');
+    final session = Session(api, cache: LocalStore.memory());
+    await pumpEventQueue();
+    final hold = api.holds['setHours'] = Completer<void>();
+    final saving = session.setHours(OpeningHours.starter, autoOpen: false);
+    await api.signOut();
+    hold.complete();
+    await expectLater(saving, throwsA(isA<SessionEnded>()));
+    expect(session.store, isNull);
   });
 
   group('cached state', () {
