@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +7,7 @@ import 'screens/home_shell.dart';
 import 'screens/no_store_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'services/order_alert.dart';
+import 'services/push_service.dart';
 import 'services/vendor_api.dart';
 import 'state/connection.dart';
 import 'state/session.dart';
@@ -16,6 +19,9 @@ Future<void> main() async {
   try {
     final api = await SupabaseVendorApi.connect();
     runApp(VendorApp(api: api, connection: Connection.device()));
+    // Phone notifications (new orders, store paused); off until Firebase is
+    // set up in .env. A tap opens the app on its orders, nothing more.
+    unawaited(PushService.instance.start(onOpen: (_) {}));
   } catch (e) {
     runApp(MaterialApp(
       theme: buildTheme(),

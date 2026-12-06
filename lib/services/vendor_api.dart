@@ -8,6 +8,7 @@ import '../models/menu_item.dart';
 import '../models/store_info.dart';
 import '../models/vendor_order.dart';
 import 'idempotent_rpc.dart';
+import 'push_service.dart';
 
 /// Everything the vendor app asks of FoodHub's backend. The screens only
 /// see this interface, so tests can swap in a fake.
@@ -128,7 +129,11 @@ class SupabaseVendorApi implements VendorApi {
       _client.auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    // While still signed in: this phone stops getting the store's notifications.
+    await PushService.instance.forget();
+    await _client.auth.signOut();
+  }
 
   @override
   Future<String> linkAccount() async {

@@ -7,6 +7,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../models/store_info.dart';
 import '../models/vendor_order.dart';
 import '../services/order_alert.dart';
+import '../services/push_service.dart';
 import '../services/vendor_api.dart';
 import '../state/menu_state.dart';
 import '../state/orders_state.dart';
@@ -38,6 +39,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final MenuState _menu;
   late final OrderAlert _alert;
   late final Timer _storeRefresh;
+  late final StreamSubscription<String?> _notificationTaps;
   int _tab = 0;
 
   @override
@@ -52,6 +54,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (widget.keepAwake) WakelockPlus.enable();
     // Picks up FoodHub's side: probation ending, an automatic close or a pause.
     _storeRefresh = Timer.periodic(const Duration(minutes: 2), (_) => context.read<Session>().refreshStore());
+    // A tapped phone notification is about an order or the store: show the board.
+    _notificationTaps = PushService.instance.opened.listen((_) {
+      if (_tab != 0 && mounted) setState(() => _tab = 0);
+    });
   }
 
   void _syncAlert() {
@@ -78,6 +84,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _storeRefresh.cancel();
+    _notificationTaps.cancel();
     _orders.removeListener(_syncAlert);
     _orders.dispose();
     _menu.dispose();
