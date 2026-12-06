@@ -3,11 +3,15 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../models/store_info.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../utils/phone.dart';
 import '../widgets/open_switch.dart';
+import '../widgets/photo_field.dart';
+import 'location_screen.dart';
+import 'store_details_screen.dart';
 
 /// Open/closed, the store's details as customers see them, and sign out.
 class StoreScreen extends StatelessWidget {
@@ -31,7 +35,24 @@ class StoreScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          const OpenSwitch(large: true),
+          if (store.status == StoreStatus.suspended)
+            _Banner(
+              colour: AppColors.closedTint,
+              title: 'FoodHub has paused your store',
+              body: '${store.suspendedReason ?? 'Customers can\'t see it for now.'} '
+                  'Finish any orders you still have, then call FoodHub to get it back.',
+            )
+          else
+            const OpenSwitch(large: true),
+          if (store.probation && store.status == StoreStatus.live) ...[
+            const SizedBox(height: 12),
+            const _Banner(
+              colour: AppColors.preparingTint,
+              title: 'New on FoodHub',
+              body: 'You can take a limited number of orders each day for now. The limit lifts once your first '
+                  'orders are delivered. Missing orders (not answering in 5 minutes) can pause your store.',
+            ),
+          ],
           const SizedBox(height: 28),
           Text(store.name, style: text.headlineMedium),
           if (store.category.isNotEmpty || (store.location ?? '').isNotEmpty)
@@ -46,10 +67,30 @@ class StoreScreen extends StatelessWidget {
           _Row(label: 'Delivery fee', value: cedis(store.deliveryFee)),
           if (store.minOrder != null && store.minOrder! > 0) _Row(label: 'Minimum order', value: cedis(store.minOrder!)),
           _Row(label: 'Signed in as', value: formatGhanaPhone(session.phone)),
+          _Link(label: 'Edit shop details', onTap: () => _push(context, const StoreDetailsScreen())),
+          _Link(
+            label: store.hasPin ? 'Move map pin' : 'Pin your shop on the map',
+            detail: store.location,
+            onTap: () => _push(context, const LocationScreen()),
+          ),
+          const SizedBox(height: 20),
+          PhotoField(
+            label: 'Cover photo',
+            hint: 'Your best dish or your shop front',
+            url: store.imageUrl,
+            onUploaded: (url) => session.updateStore(imageUrl: url),
+          ),
+          const SizedBox(height: 16),
+          PhotoField(
+            label: 'Shop front',
+            hint: 'Helps riders spot you',
+            url: store.storefrontImageUrl,
+            onUploaded: (url) => session.updateStore(storefrontImageUrl: url),
+          ),
           const SizedBox(height: 8),
           Text(
-            'To change your name, photos, items or location, contact FoodHub.',
-            style: text.bodyMedium?.copyWith(color: AppColors.inkSoft),
+            'FoodHub sets the delivery fee and minimum order.',
+            style: text.bodySmall,
           ),
           const SizedBox(height: 28),
           Container(
@@ -82,6 +123,9 @@ class StoreScreen extends StatelessWidget {
       ),
     );
   }
+
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _signOut(BuildContext context) async {
     final session = context.read<Session>();
@@ -116,6 +160,66 @@ class _Row extends StatelessWidget {
         children: [
           Expanded(child: Text(label, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft))),
           Text(value, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Link extends StatelessWidget {
+  const _Link({required this.label, required this.onTap, this.detail});
+
+  final String label;
+  final String? detail;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.hairline))),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600, color: AppColors.brandInk)),
+                  if (detail != null) Text(detail!, style: text.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.inkSoft),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({required this.colour, required this.title, required this.body});
+
+  final Color colour;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(AppRadius.card)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: text.titleMedium),
+          const SizedBox(height: 4),
+          Text(body, style: text.bodyMedium?.copyWith(height: 1.4)),
         ],
       ),
     );

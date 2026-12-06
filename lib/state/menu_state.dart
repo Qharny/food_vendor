@@ -63,13 +63,51 @@ class MenuState extends ChangeNotifier {
   /// Throws on failure (the backend refuses prices outside ₵0.01-₵9,999.99).
   Future<void> setPrice(String itemId, double price) => _update(itemId, () => api.setItem(itemId, price: price));
 
+  /// Adds an item (no [itemId]) or edits one. Throws on failure.
+  Future<MenuItem> save({
+    String? itemId,
+    String? name,
+    double? price,
+    String? category,
+    String? description,
+    String? imageUrl,
+    bool? available,
+  }) async {
+    final saved = await api.saveItem(
+      itemId: itemId,
+      name: name,
+      price: price,
+      category: category,
+      description: description,
+      imageUrl: imageUrl,
+      available: available,
+    );
+    final exists = _items.any((i) => i.id == saved.id);
+    _items = exists ? [for (final i in _items) i.id == saved.id ? saved : i] : [..._items, saved];
+    notifyListeners();
+    return saved;
+  }
+
+  /// Throws on failure (for example, the item is in an unfinished order).
+  Future<void> delete(String itemId) async {
+    await api.deleteItem(itemId);
+    _items = [for (final i in _items) if (i.id != itemId) i];
+    notifyListeners();
+  }
+
+  /// Sections already used on this menu, for suggestions.
+  List<String> get sections => {for (final i in _items) i.category}.toList()..sort();
+
+  /// Items that count towards going live: in stock with a price.
+  int get liveReadyCount => _items.where((i) => i.available && i.price > 0).length;
+
   /// Marks items sold out locally after the orders screen switched them off.
   void markSoldOut(Iterable<String> itemIds) {
     final ids = itemIds.toSet();
     _items = [
       for (final i in _items)
         ids.contains(i.id)
-            ? MenuItem(id: i.id, name: i.name, category: i.category, price: i.price, available: false, imageUrl: i.imageUrl)
+            ? i.copyWith(available: false)
             : i,
     ];
     notifyListeners();

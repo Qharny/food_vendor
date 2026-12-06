@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,10 +15,11 @@ import 'package:food_vendor/services/vendor_api.dart';
 class FakeVendorApi implements VendorApi {
   FakeVendorApi({
     this.signedInAs,
-    this.storeIdForPhone = const {'+233241234567': 'store-1'},
+    Map<String, String>? storeIdForPhone,
     List<Map<String, dynamic>>? orders,
     List<MenuItem>? menu,
-  })  : orders = orders ?? [],
+  })  : storeIdForPhone = storeIdForPhone ?? {'+233241234567': 'store-1'},
+        orders = orders ?? [],
         menu = menu ?? [];
 
   String? signedInAs;
@@ -26,6 +28,7 @@ class FakeVendorApi implements VendorApi {
   List<MenuItem> menu;
   StoreInfo store = const StoreInfo(id: 'store-1', name: 'Auntie Ama Chop Bar', category: 'Local', deliveryFee: 10, isOpen: true);
 
+  int _ids = 0;
   final calls = <String>[];
   Object? failNext;
   final _auth = StreamController<bool>.broadcast();
@@ -73,7 +76,7 @@ class FakeVendorApi implements VendorApi {
   @override
   Future<String> linkAccount() => _call('linkAccount', () {
         final id = storeIdForPhone[signedInAs];
-        if (id == null) throw PostgrestException(message: "This number isn't linked to a store yet. Ask FoodHub to add it.");
+        if (id == null) throw const PostgrestException(message: "This number doesn't have a store on FoodHub yet.", code: 'FH404');
         return id;
       });
 
@@ -121,21 +124,131 @@ class FakeVendorApi implements VendorApi {
 
   @override
   Future<MenuItem> setItem(String itemId, {double? price, bool? available}) =>
-      _call('setItem:$itemId:${price ?? '-'}:${available ?? '-'}', () {
+      _call('setItem:$itemId:${price ?? '-'}:${available ?? '-'}', () => _editItem(itemId, price: price, available: available));
+
+  MenuItem _editItem(String itemId, {String? name, double? price, String? category, String? imageUrl, bool? available}) {
         if (price != null && (price <= 0 || price >= 10000)) {
           throw PostgrestException(message: 'Enter a price between ₵0.01 and ₵9,999.99.');
         }
-        final i = menu.firstWhere((m) => m.id == itemId);
+        final i = menu.firstWhere((m) => m.id == itemId, orElse: () => throw PostgrestException(message: "That item isn't on your menu."));
         final updated = MenuItem(
           id: i.id,
-          name: i.name,
-          category: i.category,
+          name: name ?? i.name,
+          category: category ?? i.category,
           price: price ?? i.price,
           available: available ?? i.available,
+          imageUrl: imageUrl ?? i.imageUrl,
         );
         menu = [for (final m in menu) m.id == itemId ? updated : m];
         return updated;
+  }
+
+  @override
+  Future<StoreInfo> createStore({required String name, required String category, required String ownerName, String? description}) =>
+      _call('createStore:$name:$category:$ownerName', () {
+        if (name.trim().length < 2) throw PostgrestException(message: 'Give your shop a name (2 to 60 characters).');
+        storeIdForPhone[signedInAs!] = 'new-store';
+        return store = StoreInfo(
+          id: 'new-store',
+          name: name.trim(),
+          category: category,
+          ownerName: ownerName,
+          description: description,
+          deliveryFee: 10,
+          minOrder: 15,
+          isOpen: false,
+          status: StoreStatus.draft,
+          probation: true,
+        );
       });
+
+  @override
+  Future<StoreInfo> updateStore({
+    String? name,
+    String? category,
+    String? ownerName,
+    String? description,
+    String? location,
+    double? latitude,
+    double? longitude,
+    String? imageUrl,
+    String? storefrontImageUrl,
+  }) =>
+      _call('updateStore', () => store = StoreInfo(
+            id: store.id,
+            name: name ?? store.name,
+            category: category ?? store.category,
+            ownerName: ownerName ?? store.ownerName,
+            description: description == null ? store.description : (description.isEmpty ? null : description),
+            location: location == null ? store.location : (location.isEmpty ? null : location),
+            latitude: latitude ?? store.latitude,
+            longitude: longitude ?? store.longitude,
+            imageUrl: imageUrl ?? store.imageUrl,
+            storefrontImageUrl: storefrontImageUrl ?? store.storefrontImageUrl,
+            deliveryFee: store.deliveryFee,
+            minOrder: store.minOrder,
+            isOpen: store.isOpen,
+            status: store.status,
+            probation: store.probation,
+          ));
+
+  @override
+  Future<StoreInfo> goLive() => _call('goLive', () {
+        final missing = [
+          if (!store.hasPin) 'a map pin',
+          if (store.imageUrl == null) 'a cover photo',
+          if (menu.where((m) => m.available).length < 3) 'menu items',
+        ];
+        if (missing.isNotEmpty) throw PostgrestException(message: 'Before you go live, add ${missing.join(', ')}.');
+        return store = StoreInfo(
+          id: store.id,
+          name: store.name,
+          category: store.category,
+          latitude: store.latitude,
+          longitude: store.longitude,
+          imageUrl: store.imageUrl,
+          deliveryFee: store.deliveryFee,
+          isOpen: true,
+          status: StoreStatus.live,
+          probation: true,
+        );
+      });
+
+  @override
+  Future<MenuItem> saveItem({
+    String? itemId,
+    String? name,
+    double? price,
+    String? category,
+    String? description,
+    String? imageUrl,
+    bool? available,
+  }) =>
+      _call('saveItem:${itemId ?? 'new'}:${name ?? '-'}:${price ?? '-'}:${category ?? '-'}', () {
+        if (itemId != null) {
+          return _editItem(itemId, name: name, price: price, category: category, imageUrl: imageUrl, available: available);
+        }
+        if (name == null || price == null || category == null) {
+          throw PostgrestException(message: 'A new item needs a name, a price and a section.');
+        }
+        final item = MenuItem(id: nextId('item'), name: name, category: category, price: price, available: available ?? true, imageUrl: imageUrl);
+        menu = [...menu, item];
+        return item;
+      });
+
+  @override
+  Future<void> deleteItem(String itemId) => _call('deleteItem:$itemId', () {
+        menu = [for (final m in menu) if (m.id != itemId) m];
+      });
+
+  @override
+  Future<String> uploadImage(String storeId, Uint8List bytes, String extension) =>
+      _call('upload:$storeId', () => 'https://x.supabase.co/storage/v1/object/public/store-images/$storeId/${nextId('photo')}.$extension');
+
+}
+
+extension on FakeVendorApi {
+  String nextId(String prefix) => '$prefix-${++_ids}';
 }
 
 /// Records ringing instead of playing sound.

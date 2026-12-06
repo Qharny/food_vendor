@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../models/store_info.dart';
 import '../services/vendor_api.dart';
@@ -14,7 +15,7 @@ enum SessionPhase {
   /// Signed in, matching the phone to a store.
   linking,
 
-  /// Signed in, but no admin has linked this number to a store.
+  /// Signed in, but this number has no store yet: offer to open one.
   notLinked,
 
   /// Signed in and running [Session.store].
@@ -64,9 +65,71 @@ class Session extends ChangeNotifier {
       _set(SessionPhase.linked);
     } catch (e) {
       _message = friendlyError(e);
-      // link_vendor_account's refusal: "This number isn't linked to a store yet..."
-      _set(_message!.contains('linked to a store') ? SessionPhase.notLinked : SessionPhase.failed);
+      _set(isNoStore(e) ? SessionPhase.notLinked : SessionPhase.failed);
     }
+  }
+
+  /// link_vendor_account's "no store for this number" (FH404; older
+  /// backends only had the message).
+  static bool isNoStore(Object e) =>
+      (e is PostgrestException && e.code == 'FH404') || e.toString().contains('linked to a store');
+
+  /// Opens a draft store for this number. Throws on failure.
+  Future<void> createStore({
+    required String name,
+    required String category,
+    required String ownerName,
+    String? description,
+  }) async {
+    _store = await api.createStore(name: name, category: category, ownerName: ownerName, description: description);
+    _message = null;
+    _set(SessionPhase.linked);
+  }
+
+  /// Saves store details. Throws on failure.
+  Future<void> updateStore({
+    String? name,
+    String? category,
+    String? ownerName,
+    String? description,
+    String? location,
+    double? latitude,
+    double? longitude,
+    String? imageUrl,
+    String? storefrontImageUrl,
+  }) async {
+    _store = await api.updateStore(
+      name: name,
+      category: category,
+      ownerName: ownerName,
+      description: description,
+      location: location,
+      latitude: latitude,
+      longitude: longitude,
+      imageUrl: imageUrl,
+      storefrontImageUrl: storefrontImageUrl,
+    );
+    notifyListeners();
+  }
+
+  /// Uploads a photo for this store and returns its URL. Throws on failure.
+  Future<String> uploadImage(Uint8List bytes, String extension) => api.uploadImage(_store!.id, bytes, extension);
+
+  /// Publishes the draft. Throws, naming what's missing, on failure.
+  Future<void> goLive() async {
+    _store = await api.goLive();
+    notifyListeners();
+  }
+
+  /// Picks up changes made elsewhere: probation ending, a suspension, an
+  /// automatic close after missed orders. Quiet on failure.
+  Future<void> refreshStore() async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      _store = await api.fetchStore(store.id);
+      notifyListeners();
+    } catch (_) {}
   }
 
   /// Opens or closes the store for new orders. Throws on failure.

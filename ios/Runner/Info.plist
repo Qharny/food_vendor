@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos of your dishes and your shop for your FoodHub store.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Choose photos of your dishes and your shop for your FoodHub store.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pin your shop on the map so riders can find it.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
