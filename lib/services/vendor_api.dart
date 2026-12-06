@@ -96,6 +96,9 @@ abstract class VendorApi {
   });
   Future<void> deleteItem(String itemId);
 
+  /// Replaces the item's dietary labels ([MenuItem.dietOptions] keys).
+  Future<MenuItem> setItemDiets(String itemId, Set<String> diets);
+
   /// Uploads a photo to the store's folder and returns its public URL.
   Future<String> uploadImage(String storeId, Uint8List bytes, String extension);
 }
@@ -252,7 +255,7 @@ class SupabaseVendorApi implements VendorApi {
   Future<List<MenuItem>> fetchMenu(String storeId) async {
     final rows = await _client
         .from('food_items')
-        .select('id, name, category, price, is_available, image_url, description')
+        .select('id, name, category, price, is_available, image_url, description, dietary_tags')
         .eq('store_id', storeId)
         .order('name');
     return [for (final r in rows) MenuItem.fromRow(r)];
@@ -361,6 +364,14 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<void> deleteItem(String itemId) => _client.rpc('vendor_delete_item', params: {'p_item_id': itemId});
+
+  @override
+  Future<MenuItem> setItemDiets(String itemId, Set<String> diets) async {
+    // Setting the same labels twice is harmless, so retrying is safe.
+    final row = _single(await retryTransient(
+        () => _client.rpc('vendor_set_item_diets', params: {'p_item_id': itemId, 'p_tags': diets.toList()})));
+    return MenuItem.fromRow(row);
+  }
 
   @override
   Future<String> uploadImage(String storeId, Uint8List bytes, String extension) async {

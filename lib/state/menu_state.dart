@@ -78,7 +78,10 @@ class MenuState extends ChangeNotifier {
   /// Throws on failure (the backend refuses prices outside ₵0.01-₵9,999.99).
   Future<void> setPrice(String itemId, double price) => _update(itemId, () => api.setItem(itemId, price: price));
 
-  /// Adds an item (no [itemId]) or edits one. Throws on failure.
+  /// Adds an item (no [itemId]) or edits one, then sets its dietary labels
+  /// if [diets] differ from what it has. Throws on failure; if only the
+  /// labels fail it throws [LabelsNotSaved] carrying the saved item, so a
+  /// retry edits that item instead of adding it again.
   Future<MenuItem> save({
     String? itemId,
     String? name,
@@ -87,8 +90,9 @@ class MenuState extends ChangeNotifier {
     String? description,
     String? imageUrl,
     bool? available,
+    Set<String>? diets,
   }) async {
-    final saved = await api.saveItem(
+    var saved = await api.saveItem(
       itemId: itemId,
       name: name,
       price: price,
@@ -97,10 +101,22 @@ class MenuState extends ChangeNotifier {
       imageUrl: imageUrl,
       available: available,
     );
-    final exists = _items.any((i) => i.id == saved.id);
-    _set(exists ? [for (final i in _items) i.id == saved.id ? saved : i] : [..._items, saved]);
-    notifyListeners();
+    _put(saved);
+    if (diets != null && !setEquals(diets, saved.diets)) {
+      try {
+        saved = await api.setItemDiets(saved.id, diets);
+      } catch (e) {
+        throw LabelsNotSaved(saved, e);
+      }
+      _put(saved);
+    }
     return saved;
+  }
+
+  void _put(MenuItem item) {
+    final exists = _items.any((i) => i.id == item.id);
+    _set(exists ? [for (final i in _items) i.id == item.id ? item : i] : [..._items, item]);
+    notifyListeners();
   }
 
   /// Throws on failure (for example, the item is in an unfinished order).
@@ -140,4 +156,15 @@ class MenuState extends ChangeNotifier {
       notifyListeners();
     }
   }
+}
+
+/// The item saved but its dietary labels didn't.
+class LabelsNotSaved implements Exception {
+  LabelsNotSaved(this.item, this.cause);
+
+  final MenuItem item;
+  final Object cause;
+
+  @override
+  String toString() => 'LabelsNotSaved: $cause';
 }

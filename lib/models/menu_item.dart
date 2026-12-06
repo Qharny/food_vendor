@@ -7,6 +7,17 @@ class MenuItem {
   final String? imageUrl;
   final String? description;
 
+  /// Dietary labels customers can filter by: [dietOptions] keys.
+  final Set<String> diets;
+
+  /// (stored key, label). Must match vendor_set_item_diets.
+  static const dietOptions = [
+    ('vegan', 'Vegan'),
+    ('vegetarian', 'Vegetarian'),
+    ('gluten-free', 'Gluten-free'),
+    ('halal', 'Halal'),
+  ];
+
   const MenuItem({
     required this.id,
     required this.name,
@@ -15,6 +26,7 @@ class MenuItem {
     required this.available,
     this.imageUrl,
     this.description,
+    this.diets = const {},
   });
 
   factory MenuItem.fromRow(Map<String, dynamic> row) {
@@ -27,6 +39,7 @@ class MenuItem {
       available: row['is_available'] as bool? ?? true,
       imageUrl: row['image_url'] as String?,
       description: row['description'] as String?,
+      diets: {for (final t in (row['dietary_tags'] as List?) ?? const []) if (t is String) t},
     );
   }
 
@@ -39,6 +52,7 @@ class MenuItem {
         'is_available': available,
         'image_url': imageUrl,
         'description': description,
+        'dietary_tags': diets.toList(),
       };
 
   MenuItem copyWith({bool? available}) => MenuItem(
@@ -49,5 +63,6 @@ class MenuItem {
         available: available ?? this.available,
         imageUrl: imageUrl,
         description: description,
+        diets: diets,
       );
 }

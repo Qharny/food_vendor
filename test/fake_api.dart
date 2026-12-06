@@ -34,6 +34,9 @@ class FakeVendorApi implements VendorApi {
   int _ids = 0;
   final calls = <String>[];
   Object? failNext;
+
+  /// Fails the next setItemDiets only (the item save before it succeeds).
+  Object? failNextDiets;
   final _auth = StreamController<bool>.broadcast();
   final _changes = StreamController<void>.broadcast();
 
@@ -168,6 +171,8 @@ class FakeVendorApi implements VendorApi {
           price: price ?? i.price,
           available: available ?? i.available,
           imageUrl: imageUrl ?? i.imageUrl,
+          description: i.description,
+          diets: i.diets,
         );
         menu = [for (final m in menu) m.id == itemId ? updated : m];
         return updated;
@@ -263,6 +268,28 @@ class FakeVendorApi implements VendorApi {
         }
         final item = MenuItem(id: nextId('item'), name: name, category: category, price: price, available: available ?? true, imageUrl: imageUrl);
         menu = [...menu, item];
+        return item;
+      });
+
+  @override
+  Future<MenuItem> setItemDiets(String itemId, Set<String> diets) => _call('setItemDiets:$itemId:${diets.join(',')}', () {
+        final f = failNextDiets;
+        if (f != null) {
+          failNextDiets = null;
+          throw f;
+        }
+        final old = menu.firstWhere((m) => m.id == itemId);
+        final item = MenuItem(
+          id: old.id,
+          name: old.name,
+          category: old.category,
+          price: old.price,
+          available: old.available,
+          imageUrl: old.imageUrl,
+          description: old.description,
+          diets: {...diets, if (diets.contains('vegan')) 'vegetarian'},
+        );
+        menu = [for (final m in menu) m.id == itemId ? item : m];
         return item;
       });
 
