@@ -49,24 +49,35 @@ class _MenuScreenState extends State<MenuScreen> {
     if (menu.loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (menu.loadError != null && menu.items.isEmpty) {
-      body = EmptyState(
-        illustration: Illustrations.plate,
-        title: "Couldn't load your menu",
-        body: menu.loadError,
-        action: OutlinedButton.icon(
-          onPressed: menu.load,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Try again'),
-        ),
+      // Scrollable so the retry stays reachable on a short landscape screen.
+      body = ListView(
+        children: [
+          EmptyState(
+            illustration: Illustrations.plate,
+            title: "Couldn't load your menu",
+            body: menu.loadError,
+            action: OutlinedButton.icon(
+              onPressed: menu.load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ),
+        ],
       );
     } else if (menu.items.isEmpty) {
-      body = const EmptyState(
-        illustration: Illustrations.plate,
-        title: 'Your menu is empty',
-        body: 'Tap "Add item" to put up your first dish. A photo helps customers choose it.',
+      body = ListView(
+        children: const [
+          EmptyState(
+            illustration: Illustrations.plate,
+            title: 'Your menu is empty',
+            body: 'Tap "Add item" to put up your first dish. A photo helps customers choose it.',
+          ),
+        ],
       );
     } else if (groups.isEmpty) {
-      body = const EmptyState(illustration: Illustrations.bag, title: 'Everything is in stock');
+      body = ListView(
+        children: const [EmptyState(illustration: Illustrations.bag, title: 'Everything is in stock')],
+      );
     } else {
       body = RefreshIndicator(
         onRefresh: menu.load,

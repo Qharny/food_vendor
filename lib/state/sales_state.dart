@@ -27,6 +27,7 @@ class SalesState extends ChangeNotifier {
   SalesState(this.api, this.storeId, {LocalStore? cache, DateTime Function()? clock})
     : cache = cache ?? LocalStore.memory(),
       _clock = clock ?? DateTime.now {
+    _generation = this.cache.generation;
     final saved = this.cache.sales(storeId);
     if (saved != null) {
       _orders = saved.orders;
@@ -39,6 +40,10 @@ class SalesState extends ChangeNotifier {
   final LocalStore cache;
   final DateTime Function() _clock;
 
+  /// The cache generation this state belongs to; a fetch that lands after
+  /// sign-out has cleared the cache doesn't save the old shop's sales.
+  late final int _generation;
+
   /// Sales change slowly; opening the tab again within this doesn't refetch.
   static const freshFor = Duration(minutes: 2);
 
@@ -47,7 +52,10 @@ class SalesState extends ChangeNotifier {
   String? _loadError;
   DateTime? _fetchedAt;
   SalesPeriod _period = SalesPeriod.today;
-  int? _selected;
+
+  /// Start of the bar the vendor picked. Kept as a time, not an index, so a
+  /// refresh that adds an earlier hour doesn't move the pick.
+  DateTime? _selected;
 
   /// Fetching with nothing to show yet.
   bool get loading => _fetching && _fetchedAt == null;
@@ -70,7 +78,7 @@ class SalesState extends ChangeNotifier {
       _orders = await api.fetchSales(storeId, since);
       _fetchedAt = now;
       _loadError = null;
-      cache.saveSales(storeId, _orders, now: now);
+      cache.saveSales(storeId, _orders, now: now, generation: _generation);
     } catch (e) {
       _loadError = friendlyError(e);
     } finally {
@@ -87,10 +95,22 @@ class SalesState extends ChangeNotifier {
   }
 
   /// The bar picked on the chart; the latest one until the vendor taps another.
-  int get selected => (_selected ?? buckets.length - 1).clamp(0, buckets.length - 1);
+  int get selected => selectedIn(buckets);
 
-  void select(int index) {
-    _selected = index;
+  /// The picked bar's index in [list], a [buckets] list the caller already
+  /// holds. [buckets] reads the clock, so reading it twice in one build can
+  /// give lists of different lengths at the turn of an hour.
+  int selectedIn(List<SalesBucket> list) {
+    final pick = _selected;
+    if (pick != null) {
+      final i = list.indexWhere((b) => b.start == pick);
+      if (i >= 0) return i;
+    }
+    return list.length - 1;
+  }
+
+  void select(SalesBucket bucket) {
+    _selected = bucket.start;
     notifyListeners();
   }
 
@@ -115,17 +135,21 @@ class SalesState extends ChangeNotifier {
   double get total => inPeriod.fold(0, (sum, o) => sum + o.subtotal);
   int get orderCount => inPeriod.length;
 
-  /// Paid by cash to the rider, and paid in the app (mobile money or card).
-  ({double cash, double paid}) get split {
-    var cash = 0.0, paid = 0.0;
+  /// Paid by cash to the rider, paid in the app (mobile money or card), and
+  /// collected but not marked paid yet.
+  ({double cash, double paid, double unpaid}) get split {
+    var cash = 0.0, paid = 0.0, unpaid = 0.0;
     for (final o in inPeriod) {
-      if (o.cashOnDelivery) {
-        cash += o.subtotal;
-      } else {
-        paid += o.subtotal;
+      switch (o.paymentState) {
+        case 'cod':
+          cash += o.subtotal;
+        case 'paid':
+          paid += o.subtotal;
+        default:
+          unpaid += o.subtotal;
       }
     }
-    return (cash: cash, paid: paid);
+    return (cash: cash, paid: paid, unpaid: unpaid);
   }
 
   /// The chart's bars. Today is split by hour, from 6am (or the first sale)
@@ -142,7 +166,10 @@ class SalesState extends ChangeNotifier {
       if (_clock().hour > last) last = _clock().hour;
       list = [
         for (var h = first; h <= last; h++)
-          SalesBucket(_today.add(Duration(hours: h)), _today.add(Duration(hours: h + 1))),
+          SalesBucket(
+            DateTime(_today.year, _today.month, _today.day, h),
+            DateTime(_today.year, _today.month, _today.day, h + 1),
+          ),
       ];
     } else {
       final days = _period == SalesPeriod.week ? 7 : 30;

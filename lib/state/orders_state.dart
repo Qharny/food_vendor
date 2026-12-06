@@ -14,6 +14,7 @@ class OrdersState extends ChangeNotifier {
   /// network at all.
   OrdersState(this.api, this.storeId, {this.pollEvery = const Duration(seconds: 45), LocalStore? cache})
       : cache = cache ?? LocalStore.memory() {
+    _generation = this.cache.generation;
     final saved = this.cache.orders(storeId);
     if (saved != null) {
       _orders = saved.orders;
@@ -26,6 +27,10 @@ class OrdersState extends ChangeNotifier {
   final VendorApi api;
   final String storeId;
   final LocalStore cache;
+
+  /// The cache generation this state belongs to; its saves are dropped once
+  /// a sign-out has cleared the cache.
+  late final int _generation;
 
   /// A safety net under the live connection, which can drop silently.
   final Duration pollEvery;
@@ -145,17 +150,17 @@ class OrdersState extends ChangeNotifier {
 
   void dismiss(String orderId) {
     _dismissed.add(orderId);
-    cache.saveDismissed(storeId, _dismissed);
+    cache.saveDismissed(storeId, _dismissed, generation: _generation);
     notifyListeners();
   }
 
   void _save() {
-    cache.saveOrders(storeId, _orders);
+    cache.saveOrders(storeId, _orders, generation: _generation);
     // Forget dismissals for orders that have left the board.
     final ids = {for (final o in _orders) o.id};
     final before = _dismissed.length;
     _dismissed.retainWhere(ids.contains);
-    if (_dismissed.length != before) cache.saveDismissed(storeId, _dismissed);
+    if (_dismissed.length != before) cache.saveDismissed(storeId, _dismissed, generation: _generation);
   }
 
   Future<void> _act(String orderId, Future<void> Function() action) async {

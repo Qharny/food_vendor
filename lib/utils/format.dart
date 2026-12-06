@@ -22,12 +22,17 @@ String countdown(Duration left) {
 
 /// "just now", "12 min ago", "2 h ago"
 String ago(DateTime t, {DateTime? now}) {
-  final d = (now ?? DateTime.now()).difference(t);
+  final n = (now ?? DateTime.now()).toLocal();
+  final d = n.difference(t);
   if (d.inMinutes < 1) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
   if (d.inHours < 24) return '${d.inHours} h ago';
-  if (d.inDays == 1) return 'yesterday';
-  if (d.inDays < 7) return '${d.inDays} days ago';
+  // Count calendar days, not 24-hour spans: 11:30 PM two days back is not
+  // "yesterday" at 12:30 AM.
+  final l = t.toLocal();
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(l.year, l.month, l.day)).inDays;
+  if (days <= 1) return 'yesterday';
+  if (days < 7) return '$days days ago';
   return _date.format(t.toLocal());
 }
 

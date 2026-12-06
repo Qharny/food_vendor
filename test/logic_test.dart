@@ -89,6 +89,8 @@ void main() {
       expect(ago(now.subtract(const Duration(hours: 30)), now: now), 'yesterday');
       expect(ago(now.subtract(const Duration(days: 4)), now: now), '4 days ago');
       expect(ago(DateTime(2026, 3, 9), now: DateTime(2026, 12, 6)), '9 Mar 2026');
+      // 25 hours back but two calendar days: not "yesterday".
+      expect(ago(DateTime(2026, 12, 7, 23, 30), now: DateTime(2026, 12, 9, 0, 30)), '2 days ago');
     });
 
     test('cedis', () => expect(cedis(45), '₵45.00'));

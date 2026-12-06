@@ -11,6 +11,7 @@ enum ReviewFilter { all, shop, dishes, low }
 /// them in the FoodHub app.
 class ReviewsState extends ChangeNotifier {
   ReviewsState(this.api, this.storeId, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
+    _generation = this.cache.generation;
     final saved = this.cache.reviews(storeId);
     if (saved != null) {
       _reviews = saved;
@@ -21,6 +22,10 @@ class ReviewsState extends ChangeNotifier {
   final VendorApi api;
   final String storeId;
   final LocalStore cache;
+
+  /// The cache generation this state belongs to; its saves are dropped once
+  /// a sign-out has cleared the cache.
+  late final int _generation;
 
   List<Review> _reviews = const [];
   bool _hasData = false;
@@ -43,7 +48,7 @@ class ReviewsState extends ChangeNotifier {
       _reviews = await api.fetchReviews(storeId, itemIds);
       _hasData = true;
       _loadError = null;
-      cache.saveReviews(storeId, _reviews);
+      cache.saveReviews(storeId, _reviews, generation: _generation);
     } catch (e) {
       _loadError = friendlyError(e);
     } finally {

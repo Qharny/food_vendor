@@ -186,15 +186,26 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<List<VendorOrder>> fetchSales(String storeId, DateTime since) async {
-    final rows = await _client
-        .from('orders')
-        .select(_orderColumns)
-        .eq('store_id', storeId)
-        .eq('vendor_status', 'ready')
-        .inFilter('status', VendorOrder.collectedStatuses)
-        .gte('created_at', since.toUtc().toIso8601String())
-        .order('created_at');
-    return [for (final r in rows) VendorOrder.fromRow(r)];
+    // The API caps a response at 1,000 rows, and a busy month can go past
+    // that. Page through all of it, ordered on (created_at, id) so pages
+    // neither overlap nor skip; any failed page fails the whole fetch rather
+    // than returning partial totals.
+    const pageSize = 1000;
+    final orders = <VendorOrder>[];
+    for (var from = 0;; from += pageSize) {
+      final rows = await _client
+          .from('orders')
+          .select(_orderColumns)
+          .eq('store_id', storeId)
+          .eq('vendor_status', 'ready')
+          .inFilter('status', VendorOrder.collectedStatuses)
+          .gte('created_at', since.toUtc().toIso8601String())
+          .order('created_at', ascending: true)
+          .order('id', ascending: true)
+          .range(from, from + pageSize - 1);
+      orders.addAll([for (final r in rows) VendorOrder.fromRow(r)]);
+      if (rows.length < pageSize) return orders;
+    }
   }
 
   @override

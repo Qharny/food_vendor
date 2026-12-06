@@ -98,8 +98,10 @@ class OpeningHours {
   }
 
   DateTime _nextBoundary(DateTime t) {
-    final midnight = DateTime(t.year, t.month, t.day);
-    final candidates = <DateTime>[midnight.add(const Duration(days: 1))];
+    // Calendar construction, not elapsed time: on a 23- or 25-hour day
+    // (a device in a daylight-saving zone) adding hours lands on the wrong
+    // wall-clock time, and the next midnight could fail to move forward.
+    final candidates = <DateTime>[DateTime(t.year, t.month, t.day + 1)];
     final today = days[t.weekday];
     final yesterday = days[t.weekday == 1 ? 7 : t.weekday - 1];
     final times = [
@@ -108,7 +110,7 @@ class OpeningHours {
       if (yesterday != null && yesterday.overnight) yesterday.close,
     ];
     for (final m in times) {
-      final c = midnight.add(Duration(minutes: m));
+      final c = DateTime(t.year, t.month, t.day, m ~/ 60, m % 60);
       if (c.isAfter(t)) candidates.add(c);
     }
     candidates.sort();

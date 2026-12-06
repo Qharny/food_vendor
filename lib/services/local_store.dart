@@ -30,6 +30,13 @@ class LocalStore {
 
   final _Backend _backend;
 
+  int _generation = 0;
+
+  /// Bumped by [clearCache]. A fetch that started before a sign-out passes
+  /// the generation it started under to the save, and the save is dropped,
+  /// so a late response can't bring the last shop's data back.
+  int get generation => _generation;
+
   // Bump when a cached shape changes; older entries are then ignored.
   static const _cache = 'cache.v1.';
   static const _prefPrep = 'pref.prepMinutes';
@@ -43,15 +50,16 @@ class LocalStore {
   /// The store last opened by [phone], if any.
   StoreInfo? store(String phone) => _read('${_cache}store.$phone', (j) => StoreInfo.fromRow(_map(j)));
 
-  Future<void> saveStore(String phone, StoreInfo store) => _write('${_cache}store.$phone', store.toRow());
+  Future<void> saveStore(String phone, StoreInfo store, {int? generation}) =>
+      _write('${_cache}store.$phone', store.toRow(), generation);
 
   // --- Menu ----------------------------------------------------------
 
   List<MenuItem>? menu(String storeId) =>
       _read('${_cache}menu.$storeId', (j) => [for (final r in j as List) MenuItem.fromRow(_map(r))]);
 
-  Future<void> saveMenu(String storeId, List<MenuItem> items) =>
-      _write('${_cache}menu.$storeId', [for (final i in items) i.toRow()]);
+  Future<void> saveMenu(String storeId, List<MenuItem> items, {int? generation}) =>
+      _write('${_cache}menu.$storeId', [for (final i in items) i.toRow()], generation);
 
   // --- Orders --------------------------------------------------------
 
@@ -69,11 +77,11 @@ class LocalStore {
     return saved;
   }
 
-  Future<void> saveOrders(String storeId, List<VendorOrder> orders, {DateTime? now}) =>
+  Future<void> saveOrders(String storeId, List<VendorOrder> orders, {DateTime? now, int? generation}) =>
       _write('${_cache}orders.$storeId', {
         'saved_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
         'orders': [for (final o in orders) o.toRow()],
-      });
+      }, generation);
 
   /// The last fetched sales (30 days of collected orders) and when.
   ({List<VendorOrder> orders, DateTime savedAt})? sales(String storeId) =>
@@ -85,37 +93,47 @@ class LocalStore {
         );
       });
 
-  Future<void> saveSales(String storeId, List<VendorOrder> orders, {DateTime? now}) =>
+  Future<void> saveSales(String storeId, List<VendorOrder> orders, {DateTime? now, int? generation}) =>
       _write('${_cache}sales.$storeId', {
         'saved_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
         'orders': [for (final o in orders) o.toRow()],
-      });
+      }, generation);
 
   List<Review>? reviews(String storeId) =>
       _read('${_cache}reviews.$storeId', (j) => [for (final r in j as List) Review.fromRow(_map(r))]);
 
-  Future<void> saveReviews(String storeId, List<Review> reviews) =>
-      _write('${_cache}reviews.$storeId', [for (final r in reviews) r.toRow(storeId)]);
+  Future<void> saveReviews(String storeId, List<Review> reviews, {int? generation}) =>
+      _write('${_cache}reviews.$storeId', [for (final r in reviews) r.toRow(storeId)], generation);
 
   /// Closed orders the vendor has cleared off the board.
   Set<String> dismissed(String storeId) =>
       _read('${_cache}dismissed.$storeId', (j) => {for (final id in j as List) id as String}) ?? {};
 
-  Future<void> saveDismissed(String storeId, Set<String> ids) => _write('${_cache}dismissed.$storeId', ids.toList());
+  Future<void> saveDismissed(String storeId, Set<String> ids, {int? generation}) =>
+      _write('${_cache}dismissed.$storeId', ids.toList(), generation);
 
   // --- Preferences ---------------------------------------------------
 
   /// The prep time picked last when accepting, offered first next time.
   int? get prepMinutes => int.tryParse(_backend.get(_prefPrep) ?? '');
 
-  Future<void> setPrepMinutes(int minutes) => _backend.set(_prefPrep, '$minutes');
+  Future<void> setPrepMinutes(int minutes) async {
+    try {
+      await _backend.set(_prefPrep, '$minutes');
+    } catch (_) {
+      // A failed write only loses the default for the next accept.
+    }
+  }
 
   // --- Housekeeping --------------------------------------------------
 
   /// Forgets every cached store, menu and board: on sign-out, so the next
   /// person on this phone doesn't see the last shop's orders. Preferences
   /// stay, since they belong to the phone.
+  ///
+  /// Saves made under an earlier [generation] are refused from here on.
   Future<void> clearCache() async {
+    _generation++;
     for (final key in _backend.keys.where((k) => k.startsWith('cache.')).toList()) {
       await _backend.remove(key);
     }
@@ -132,7 +150,8 @@ class LocalStore {
     }
   }
 
-  Future<void> _write(String key, Object value) async {
+  Future<void> _write(String key, Object value, [int? generation]) async {
+    if (generation != null && generation != _generation) return;
     try {
       await _backend.set(key, jsonEncode(value));
     } catch (_) {
