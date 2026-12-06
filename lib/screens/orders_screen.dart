@@ -6,14 +6,29 @@ import '../state/menu_state.dart';
 import '../state/orders_state.dart';
 import '../state/session.dart';
 import '../theme.dart';
+import '../utils/format.dart';
 import '../widgets/open_switch.dart';
 import '../widgets/order_ticket.dart';
+import '../widgets/visuals.dart';
 import 'order_detail_screen.dart';
 
+/// Stage, tab title, and the empty column's drawing, headline and hint.
 const _columns = [
-  (OrderStage.incoming, 'New', 'No new orders. When one comes in, this phone rings until you answer it.'),
-  (OrderStage.preparing, 'Preparing', 'Nothing in the kitchen. Accepted orders wait here until you mark them ready.'),
-  (OrderStage.ready, 'Ready', 'Nothing waiting for pickup. Ready orders stay here until the rider collects them.'),
+  (
+    OrderStage.incoming,
+    'New',
+    (Illustrations.bell, 'No new orders', 'When one comes in, this phone rings until you answer it.'),
+  ),
+  (
+    OrderStage.preparing,
+    'Preparing',
+    (Illustrations.pot, 'Nothing in the kitchen', 'Accepted orders wait here until you mark them ready.'),
+  ),
+  (
+    OrderStage.ready,
+    'Ready',
+    (Illustrations.bag, 'Nothing waiting for pickup', 'Ready orders stay here until the rider collects them.'),
+  ),
 ];
 
 /// The order board. Phones get one tab per stage; tablets and wider
@@ -41,13 +56,26 @@ class OrdersScreen extends StatelessWidget {
             children: [
               if (!isOpen) const _Notice(text: "You're closed. Customers can't place new orders until you open."),
               if (orders.loadError != null && !orders.loading)
-                _Notice(text: "Couldn't refresh orders: ${orders.loadError}", onRetry: orders.refresh),
+                _Notice(
+                  text: orders.savedAt == null
+                      ? "Couldn't refresh orders: ${orders.loadError}"
+                      : 'Showing orders saved at ${clockTime(orders.savedAt!)}. '
+                          "They may have changed. Couldn't refresh: ${orders.loadError}",
+                  onRetry: orders.refresh,
+                ),
               for (final o in orders.closed) _ClosedOrder(order: o),
               if (!wide)
                 TabBar(
                   labelStyle: Theme.of(context).textTheme.titleMedium,
                   unselectedLabelColor: AppColors.inkSoft,
-                  tabs: [for (final c in _columns) Tab(text: _label(c.$2, orders.at(c.$1).length))],
+                  tabs: [
+                    for (final c in _columns)
+                      Tab(
+                        height: 64,
+                        icon: Icon(stageIcon(c.$1), color: stageColours(c.$1).$1),
+                        text: _label(c.$2, orders.at(c.$1).length),
+                      ),
+                  ],
                 ),
               Expanded(
                 child: orders.loading
@@ -79,7 +107,7 @@ class _Column extends StatelessWidget {
 
   final OrderStage stage;
   final String title;
-  final String empty;
+  final (String, String, String) empty;
   final bool showTitle;
 
   @override
@@ -97,13 +125,15 @@ class _Column extends StatelessWidget {
           if (showTitle)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text('$title  ${list.length}', style: text.titleMedium?.copyWith(color: ink)),
+              child: Row(
+                children: [
+                  Icon(stageIcon(stage), color: ink),
+                  const SizedBox(width: 8),
+                  Text('$title  ${list.length}', style: text.titleMedium?.copyWith(color: ink)),
+                ],
+              ),
             ),
-          if (list.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Text(empty, style: text.bodyLarge?.copyWith(color: AppColors.inkSoft, height: 1.4)),
-            ),
+          if (list.isEmpty) EmptyState(illustration: empty.$1, title: empty.$2, body: empty.$3),
           for (final o in list)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

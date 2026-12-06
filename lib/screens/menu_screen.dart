@@ -8,6 +8,7 @@ import '../state/menu_state.dart';
 import '../theme.dart';
 import '../utils/error_message.dart';
 import '../utils/format.dart';
+import '../widgets/visuals.dart';
 import 'item_editor_screen.dart';
 
 /// Opens the item editor with this screen's menu state.
@@ -48,14 +49,24 @@ class _MenuScreenState extends State<MenuScreen> {
     if (menu.loading) {
       body = const Center(child: CircularProgressIndicator());
     } else if (menu.loadError != null && menu.items.isEmpty) {
-      body = _Empty(
-        text: "Couldn't load your menu. ${menu.loadError}",
-        action: TextButton(onPressed: menu.load, child: const Text('Try again')),
+      body = EmptyState(
+        illustration: Illustrations.plate,
+        title: "Couldn't load your menu",
+        body: menu.loadError,
+        action: OutlinedButton.icon(
+          onPressed: menu.load,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Try again'),
+        ),
       );
     } else if (menu.items.isEmpty) {
-      body = const _Empty(text: 'Your menu is empty. Tap "Add item" to put up your first dish.');
+      body = const EmptyState(
+        illustration: Illustrations.plate,
+        title: 'Your menu is empty',
+        body: 'Tap "Add item" to put up your first dish. A photo helps customers choose it.',
+      );
     } else if (groups.isEmpty) {
-      body = const _Empty(text: 'Everything is in stock.');
+      body = const EmptyState(illustration: Illustrations.bag, title: 'Everything is in stock');
     } else {
       body = RefreshIndicator(
         onRefresh: menu.load,
@@ -89,7 +100,26 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
         ],
       ),
-      body: body,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A saved menu is on screen but the latest couldn't be fetched.
+          if (!menu.loading && menu.loadError != null && menu.items.isNotEmpty)
+            Container(
+              color: AppColors.preparingTint,
+              padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text("Showing your saved menu. Couldn't refresh: ${menu.loadError}", style: text.bodyMedium),
+                  ),
+                  TextButton(onPressed: menu.load, child: const Text('Retry')),
+                ],
+              ),
+            ),
+          Expanded(child: body),
+        ],
+      ),
       floatingActionButton: menu.loading
           ? null
           : FloatingActionButton.extended(
@@ -119,29 +149,44 @@ class _ItemRow extends StatelessWidget {
     return Container(
       color: AppColors.surface,
       margin: const EdgeInsets.only(bottom: 1),
-      padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
-      constraints: const BoxConstraints(minHeight: 68),
+      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+      constraints: const BoxConstraints(minHeight: 80),
       child: Row(
         children: [
           Expanded(
             child: InkWell(
               onTap: () => openItemEditor(context, item),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: text.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: item.available ? AppColors.ink : AppColors.inkSoft,
-                      ),
+              child: Row(
+                children: [
+                  FoodPhoto(url: item.imageUrl, size: 64, dimmed: !item.available),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: text.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: item.available ? AppColors.ink : AppColors.inkSoft,
+                          ),
+                        ),
+                        if (!item.available)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.block, size: 16, color: AppColors.closed),
+                                const SizedBox(width: 4),
+                                Flexible(child: Text('Sold out. Customers can\'t order it.', style: text.bodySmall)),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                    if (!item.available) Text('Sold out. Customers can\'t order it.', style: text.bodySmall),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -244,27 +289,6 @@ class _PriceDialogState extends State<_PriceDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: const Text('Save price')),
       ],
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text, this.action});
-
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.inkSoft, height: 1.4)),
-          if (action != null) ...[const SizedBox(height: 8), action!],
-        ],
-      ),
     );
   }
 }

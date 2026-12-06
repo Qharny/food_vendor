@@ -5,6 +5,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/menu_item.dart';
+import '../models/opening_hours.dart';
+import '../models/review.dart';
 import '../models/store_info.dart';
 import '../models/vendor_order.dart';
 import 'idempotent_rpc.dart';
@@ -36,6 +38,9 @@ abstract class VendorApi {
   /// Orders for the store from the last 12 hours that involve the shop.
   /// The backend only returns orders that are paid or cash on delivery.
   Future<List<VendorOrder>> fetchOrders(String storeId);
+
+  /// Orders the rider has collected since [since], for the Sales screen.
+  Future<List<VendorOrder>> fetchSales(String storeId, DateTime since);
 
   /// Emits whenever one of the store's orders changes, and once each time
   /// the live connection (re)opens, so the caller can refetch.
@@ -71,6 +76,13 @@ abstract class VendorApi {
 
   /// Publishes the draft. Throws listing what's missing.
   Future<StoreInfo> goLive();
+
+  /// Saves the week's hours, and whether FoodHub opens and closes the
+  /// store on them.
+  Future<StoreInfo> setHours(OpeningHours hours, {required bool autoOpen});
+
+  /// Reviews of the store and of the dishes in [itemIds], newest first.
+  Future<List<Review>> fetchReviews(String storeId, List<String> itemIds);
 
   /// Adds an item when [itemId] is null, otherwise edits it.
   Future<MenuItem> saveItem({
@@ -146,7 +158,8 @@ class SupabaseVendorApi implements VendorApi {
     final row = await _client
         .from('stores')
         .select('id, name, category, owner_name, description, location, latitude, longitude, image_url, '
-            'storefront_image_url, delivery_fee, min_order, is_open, status, probation, suspended_reason')
+            'storefront_image_url, delivery_fee, min_order, is_open, status, probation, suspended_reason, '
+            'opening_hours, auto_open')
         .eq('id', storeId)
         .single();
     return StoreInfo.fromRow(row);
@@ -167,6 +180,19 @@ class SupabaseVendorApi implements VendorApi {
         .eq('store_id', storeId)
         .not('vendor_status', 'is', null)
         .gte('created_at', since)
+        .order('created_at');
+    return [for (final r in rows) VendorOrder.fromRow(r)];
+  }
+
+  @override
+  Future<List<VendorOrder>> fetchSales(String storeId, DateTime since) async {
+    final rows = await _client
+        .from('orders')
+        .select(_orderColumns)
+        .eq('store_id', storeId)
+        .eq('vendor_status', 'ready')
+        .inFilter('status', VendorOrder.collectedStatuses)
+        .gte('created_at', since.toUtc().toIso8601String())
         .order('created_at');
     return [for (final r in rows) VendorOrder.fromRow(r)];
   }
@@ -268,6 +294,29 @@ class SupabaseVendorApi implements VendorApi {
   @override
   Future<StoreInfo> goLive() async =>
       StoreInfo.fromRow(_single(await retryTransient(() => _client.rpc('vendor_go_live'))));
+
+  @override
+  Future<StoreInfo> setHours(OpeningHours hours, {required bool autoOpen}) async {
+    final row = _single(await retryTransient(
+        () => _client.rpc('vendor_set_hours', params: {'p_hours': hours.toJson(), 'p_auto_open': autoOpen})));
+    return StoreInfo.fromRow(row);
+  }
+
+  @override
+  Future<List<Review>> fetchReviews(String storeId, List<String> itemIds) async {
+    const columns = 'id, target_type, target_id, rating, comment, images, reviewer_name, created_at';
+    final queries = [
+      _client.from('reviews').select(columns).eq('target_type', 'store').eq('target_id', storeId)
+          .order('created_at', ascending: false).limit(200),
+      if (itemIds.isNotEmpty)
+        _client.from('reviews').select(columns).eq('target_type', 'food_item').inFilter('target_id', itemIds)
+            .order('created_at', ascending: false).limit(300),
+    ];
+    final results = await Future.wait(queries);
+    final reviews = [for (final rows in results) for (final r in rows) Review.fromRow(r)]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return reviews;
+  }
 
   @override
   Future<MenuItem> saveItem({

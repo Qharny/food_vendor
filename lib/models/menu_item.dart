@@ -30,6 +30,17 @@ class MenuItem {
     );
   }
 
+  /// The inverse of [MenuItem.fromRow], for the on-device cache.
+  Map<String, dynamic> toRow() => {
+        'id': id,
+        'name': name,
+        'category': category,
+        'price': price,
+        'is_available': available,
+        'image_url': imageUrl,
+        'description': description,
+      };
+
   MenuItem copyWith({bool? available}) => MenuItem(
         id: id,
         name: name,

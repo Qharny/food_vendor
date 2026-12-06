@@ -4,13 +4,17 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/store_info.dart';
+import '../state/menu_state.dart';
+import '../state/reviews_state.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../utils/phone.dart';
 import '../widgets/open_switch.dart';
 import '../widgets/photo_field.dart';
+import 'hours_screen.dart';
 import 'location_screen.dart';
+import 'reviews_screen.dart';
 import 'store_details_screen.dart';
 
 /// Open/closed, the store's details as customers see them, and sign out.
@@ -42,8 +46,20 @@ class StoreScreen extends StatelessWidget {
               body: '${store.suspendedReason ?? 'Customers can\'t see it for now.'} '
                   'Finish any orders you still have, then call FoodHub to get it back.',
             )
-          else
+          else ...[
             const OpenSwitch(large: true),
+            if (_nextChange(store) case final next?)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.schedule, size: 20, color: AppColors.ready),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(next, style: text.bodyMedium?.copyWith(color: AppColors.ready))),
+                  ],
+                ),
+              ),
+          ],
           if (store.probation && store.status == StoreStatus.live) ...[
             const SizedBox(height: 12),
             const _Banner(
@@ -67,8 +83,27 @@ class StoreScreen extends StatelessWidget {
           _Row(label: 'Delivery fee', value: cedis(store.deliveryFee)),
           if (store.minOrder != null && store.minOrder! > 0) _Row(label: 'Minimum order', value: cedis(store.minOrder!)),
           _Row(label: 'Signed in as', value: formatGhanaPhone(session.phone)),
-          _Link(label: 'Edit shop details', onTap: () => _push(context, const StoreDetailsScreen())),
           _Link(
+            icon: Icons.access_time,
+            label: 'Opening hours',
+            detail: store.openingHours == null
+                ? 'Not set. Tell customers when you open.'
+                : (hoursSummary(store.openingHours!) ?? 'Closed every day'),
+            onTap: () => _push(context, const HoursScreen()),
+          ),
+          _Link(
+            icon: Icons.star_outline_rounded,
+            label: 'Customer reviews',
+            detail: 'What customers say about your shop and dishes',
+            onTap: () => _openReviews(context),
+          ),
+          _Link(
+            icon: Icons.edit_outlined,
+            label: 'Edit shop details',
+            onTap: () => _push(context, const StoreDetailsScreen()),
+          ),
+          _Link(
+            icon: Icons.place_outlined,
             label: store.hasPin ? 'Move map pin' : 'Pin your shop on the map',
             detail: store.location,
             onTap: () => _push(context, const LocationScreen()),
@@ -127,6 +162,41 @@ class StoreScreen extends StatelessWidget {
   void _push(BuildContext context, Widget screen) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
+  /// Reviews need the menu (dish names and photos) and their own state,
+  /// which live under the home shell, so they're handed to the new route.
+  void _openReviews(BuildContext context) {
+    final menu = context.read<MenuState>();
+    final reviews = context.read<ReviewsState>();
+    _push(
+      context,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider.value(value: reviews),
+        ],
+        child: const ReviewsScreen(),
+      ),
+    );
+  }
+
+  /// "Closes by itself at 9:00 PM", when FoodHub runs the store's hours.
+  /// Store hours are Ghana time, which is UTC all year.
+  static String? _nextChange(StoreInfo store, {DateTime? now}) {
+    final hours = store.openingHours;
+    if (!store.autoOpen || hours == null || store.status != StoreStatus.live) return null;
+    final t = (now ?? DateTime.now()).toUtc();
+    final next = hours.nextChange(DateTime(t.year, t.month, t.day, t.hour, t.minute));
+    if (next == null) return null;
+    final today = DateTime(t.year, t.month, t.day);
+    final days = DateTime(next.at.year, next.at.month, next.at.day).difference(today).inDays;
+    final when = switch (days) {
+      0 => '',
+      1 => ' tomorrow',
+      _ => ' on ${dayNames[next.at.weekday - 1]}',
+    };
+    return '${next.opens ? 'Opens' : 'Closes'} by itself$when at ${minutesTime(next.at.hour * 60 + next.at.minute)}';
+  }
+
   Future<void> _signOut(BuildContext context) async {
     final session = context.read<Session>();
     final ok = await showDialog<bool>(
@@ -167,8 +237,9 @@ class _Row extends StatelessWidget {
 }
 
 class _Link extends StatelessWidget {
-  const _Link({required this.label, required this.onTap, this.detail});
+  const _Link({required this.icon, required this.label, required this.onTap, this.detail});
 
+  final IconData icon;
   final String label;
   final String? detail;
   final VoidCallback onTap;
@@ -184,6 +255,8 @@ class _Link extends StatelessWidget {
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.hairline))),
         child: Row(
           children: [
+            Icon(icon, color: AppColors.brandInk, size: 26),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

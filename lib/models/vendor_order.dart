@@ -57,6 +57,15 @@ class OrderLine {
       cancelled: row['cancelled'] == true,
     );
   }
+
+  Map<String, dynamic> toRow() => {
+        'food_item_id': foodItemId,
+        'quantity': quantity,
+        'unit_price': unitPrice,
+        'note': note,
+        'toppings': [for (final t in toppings) {'name': t}],
+        'cancelled': cancelled,
+      };
 }
 
 class VendorOrder {
@@ -119,6 +128,29 @@ class VendorOrder {
     );
   }
 
+  /// The inverse of [VendorOrder.fromRow], for the on-device cache. The
+  /// rider's id isn't kept, only whether there is one.
+  Map<String, dynamic> toRow() {
+    String? time(DateTime? t) => t?.toUtc().toIso8601String();
+    return {
+      'id': id,
+      'status': status,
+      'vendor_status': vendorStatus,
+      'payment_state': paymentState,
+      'payment_method': paymentMethod,
+      'subtotal': subtotal,
+      'notes': notes,
+      'created_at': time(createdAt),
+      'vendor_awaiting_since': time(awaitingSince),
+      'prep_minutes': prepMinutes,
+      'vendor_accepted_at': time(acceptedAt),
+      'ready_at': time(readyAt),
+      'vendor_reject_reason': rejectReason,
+      'rider_id': riderAssigned ? 'assigned' : null,
+      'order_items': [for (final l in lines) l.toRow()],
+    };
+  }
+
   /// "#A1B2C3": the last six characters, as the customer app shows it.
   String get code => '#${id.length >= 6 ? id.substring(id.length - 6) : id}'.toUpperCase();
 
@@ -135,12 +167,16 @@ class VendorOrder {
       case 'accepted':
         return OrderStage.preparing;
       case 'ready':
-        const collected = {'Picked Up', 'On The Way', 'Delivered'};
-        return collected.contains(status) ? OrderStage.done : OrderStage.ready;
+        return collected ? OrderStage.done : OrderStage.ready;
       default:
         return OrderStage.done;
     }
   }
+
+  /// Made by the shop and taken away by the rider: a sale.
+  bool get collected => vendorStatus == 'ready' && collectedStatuses.contains(status);
+
+  static const collectedStatuses = ['Picked Up', 'On The Way', 'Delivered'];
 
   /// When the order cancels itself if nobody answers.
   DateTime? get answerBy => awaitingSince?.add(acceptWindow);

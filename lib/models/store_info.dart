@@ -1,3 +1,5 @@
+import 'opening_hours.dart';
+
 enum StoreStatus {
   /// Being set up by the vendor; customers can't see it.
   draft,
@@ -31,6 +33,12 @@ class StoreInfo {
   final bool probation;
   final String? suspendedReason;
 
+  /// Null until the vendor sets hours.
+  final OpeningHours? openingHours;
+
+  /// FoodHub opens and closes the store at [openingHours].
+  final bool autoOpen;
+
   const StoreInfo({
     required this.id,
     required this.name,
@@ -48,6 +56,8 @@ class StoreInfo {
     this.storefrontImageUrl,
     this.minOrder,
     this.suspendedReason,
+    this.openingHours,
+    this.autoOpen = false,
   });
 
   factory StoreInfo.fromRow(Map<String, dynamic> row) => StoreInfo(
@@ -71,7 +81,31 @@ class StoreInfo {
         },
         probation: row['probation'] as bool? ?? false,
         suspendedReason: row['suspended_reason'] as String?,
+        openingHours: OpeningHours.fromJson(row['opening_hours']),
+        autoOpen: row['auto_open'] as bool? ?? false,
       );
+
+  /// The inverse of [StoreInfo.fromRow], for the on-device cache.
+  Map<String, dynamic> toRow() => {
+        'id': id,
+        'name': name,
+        'category': category,
+        'owner_name': ownerName,
+        'description': description,
+        'location': location,
+        'latitude': latitude,
+        'longitude': longitude,
+        'image_url': imageUrl,
+        'storefront_image_url': storefrontImageUrl,
+        'delivery_fee': deliveryFee,
+        'min_order': minOrder,
+        'is_open': isOpen,
+        'status': status.name,
+        'probation': probation,
+        'suspended_reason': suspendedReason,
+        'opening_hours': openingHours?.toJson(),
+        'auto_open': autoOpen,
+      };
 
   bool get hasPin => latitude != null && longitude != null;
 
@@ -92,6 +126,8 @@ class StoreInfo {
         status: status,
         probation: probation,
         suspendedReason: suspendedReason,
+        openingHours: openingHours,
+        autoOpen: autoOpen,
       );
 }
 

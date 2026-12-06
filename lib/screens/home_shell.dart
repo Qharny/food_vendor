@@ -6,16 +6,20 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../models/store_info.dart';
 import '../models/vendor_order.dart';
+import '../services/local_store.dart';
 import '../services/order_alert.dart';
 import '../services/push_service.dart';
 import '../services/vendor_api.dart';
 import '../state/menu_state.dart';
 import '../state/orders_state.dart';
+import '../state/reviews_state.dart';
+import '../state/sales_state.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/offline_banner.dart';
 import 'menu_screen.dart';
 import 'orders_screen.dart';
+import 'sales_screen.dart';
 import 'setup_screen.dart';
 import 'store_screen.dart';
 
@@ -34,9 +38,13 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
+const _salesTab = 2;
+
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final OrdersState _orders;
   late final MenuState _menu;
+  late final SalesState _sales;
+  late final ReviewsState _reviews;
   late final OrderAlert _alert;
   late final Timer _storeRefresh;
   late final StreamSubscription<String?> _notificationTaps;
@@ -46,8 +54,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     final api = context.read<VendorApi>();
-    _orders = OrdersState(api, widget.storeId)..start();
-    _menu = MenuState(api, widget.storeId)..load();
+    final cache = context.read<LocalStore>();
+    _orders = OrdersState(api, widget.storeId, cache: cache)..start();
+    _menu = MenuState(api, widget.storeId, cache: cache)..load();
+    // Fetched when the Sales tab is first opened, not on every launch.
+    _sales = SalesState(api, widget.storeId, cache: cache);
+    // Fetched when the reviews screen opens.
+    _reviews = ReviewsState(api, widget.storeId, cache: cache);
     _alert = widget.alert ?? OrderAlert();
     _orders.addListener(_syncAlert);
     WidgetsBinding.instance.addObserver(this);
@@ -76,6 +89,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _orders.refresh();
       _menu.load();
+      if (_tab == _salesTab) _sales.load();
       context.read<Session>().refreshStore();
     }
   }
@@ -88,6 +102,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _orders.removeListener(_syncAlert);
     _orders.dispose();
     _menu.dispose();
+    _sales.dispose();
+    _reviews.dispose();
     _alert.stop();
     if (widget.alert == null) _alert.dispose();
     if (widget.keepAwake) WakelockPlus.disable();
@@ -100,6 +116,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       providers: [
         ChangeNotifierProvider.value(value: _orders),
         ChangeNotifierProvider.value(value: _menu),
+        ChangeNotifierProvider.value(value: _sales),
+        ChangeNotifierProvider.value(value: _reviews),
       ],
       child: Builder(builder: (context) {
         // A new store sets up first; the order board comes once it's live.
@@ -114,14 +132,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               Expanded(
                 child: IndexedStack(
                   index: _tab,
-                  children: const [OrdersScreen(), MenuScreen(), StoreScreen()],
+                  children: const [OrdersScreen(), MenuScreen(), SalesScreen(), StoreScreen()],
                 ),
               ),
             ],
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: (i) {
+              if (i == _salesTab) _sales.load();
+              setState(() => _tab = i);
+            },
             destinations: [
               NavigationDestination(
                 icon: Badge(
@@ -142,6 +163,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ),
                 selectedIcon: const Icon(Icons.restaurant_menu),
                 label: 'Menu',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.insights_outlined),
+                selectedIcon: Icon(Icons.insights),
+                label: 'Sales',
               ),
               const NavigationDestination(
                 icon: Icon(Icons.storefront_outlined),

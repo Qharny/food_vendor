@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../models/opening_hours.dart';
 import '../models/store_info.dart';
+import '../services/local_store.dart';
 import '../services/vendor_api.dart';
 import '../utils/error_message.dart';
 
@@ -27,12 +29,13 @@ enum SessionPhase {
 
 /// Who is signed in and which store they run.
 class Session extends ChangeNotifier {
-  Session(this.api) {
+  Session(this.api, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
     _auth = api.signedInChanges.listen(_onSignedIn);
     _onSignedIn(api.signedIn);
   }
 
   final VendorApi api;
+  final LocalStore cache;
   late final StreamSubscription<bool> _auth;
 
   SessionPhase _phase = SessionPhase.starting;
@@ -50,23 +53,52 @@ class Session extends ChangeNotifier {
     if (!signedIn) {
       _store = null;
       _message = null;
+      // The next person to sign in on this phone mustn't see this shop.
+      cache.clearCache();
       _set(SessionPhase.signedOut);
     } else if (_phase == SessionPhase.starting || _phase == SessionPhase.signedOut) {
-      link();
+      // Open straight onto the store from last time, then check it in the
+      // background. A counter phone that wakes up offline still shows the
+      // board instead of an error.
+      final phone = api.phone;
+      final saved = phone == null ? null : cache.store(phone);
+      if (saved != null) {
+        _store = saved;
+        _set(SessionPhase.linked);
+        link(quiet: true);
+      } else {
+        link();
+      }
     }
   }
 
-  Future<void> link() async {
+  /// Matches the phone to its store. With [quiet], the saved store stays on
+  /// screen while this runs and is kept if the check can't get through;
+  /// only a definite "no store for this number" replaces it.
+  Future<void> link({bool quiet = false}) async {
     _message = null;
-    _set(SessionPhase.linking);
+    if (!quiet) _set(SessionPhase.linking);
     try {
       final storeId = await api.linkAccount();
-      _store = await api.fetchStore(storeId);
+      _keep(await api.fetchStore(storeId));
       _set(SessionPhase.linked);
     } catch (e) {
+      final noStore = isNoStore(e);
+      if (quiet && !noStore) return;
       _message = friendlyError(e);
-      _set(isNoStore(e) ? SessionPhase.notLinked : SessionPhase.failed);
+      if (noStore) {
+        _store = null;
+        cache.clearCache();
+      }
+      _set(noStore ? SessionPhase.notLinked : SessionPhase.failed);
     }
+  }
+
+  /// Sets the store and saves it for the next launch.
+  void _keep(StoreInfo store) {
+    _store = store;
+    final phone = api.phone;
+    if (phone != null) cache.saveStore(phone, store);
   }
 
   /// link_vendor_account's "no store for this number" (FH404; older
@@ -81,7 +113,7 @@ class Session extends ChangeNotifier {
     required String ownerName,
     String? description,
   }) async {
-    _store = await api.createStore(name: name, category: category, ownerName: ownerName, description: description);
+    _keep(await api.createStore(name: name, category: category, ownerName: ownerName, description: description));
     _message = null;
     _set(SessionPhase.linked);
   }
@@ -98,7 +130,7 @@ class Session extends ChangeNotifier {
     String? imageUrl,
     String? storefrontImageUrl,
   }) async {
-    _store = await api.updateStore(
+    _keep(await api.updateStore(
       name: name,
       category: category,
       ownerName: ownerName,
@@ -108,16 +140,22 @@ class Session extends ChangeNotifier {
       longitude: longitude,
       imageUrl: imageUrl,
       storefrontImageUrl: storefrontImageUrl,
-    );
+    ));
     notifyListeners();
   }
 
   /// Uploads a photo for this store and returns its URL. Throws on failure.
   Future<String> uploadImage(Uint8List bytes, String extension) => api.uploadImage(_store!.id, bytes, extension);
 
+  /// Saves opening hours. Throws on failure.
+  Future<void> setHours(OpeningHours hours, {required bool autoOpen}) async {
+    _keep(await api.setHours(hours, autoOpen: autoOpen));
+    notifyListeners();
+  }
+
   /// Publishes the draft. Throws, naming what's missing, on failure.
   Future<void> goLive() async {
-    _store = await api.goLive();
+    _keep(await api.goLive());
     notifyListeners();
   }
 
@@ -127,14 +165,14 @@ class Session extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
     try {
-      _store = await api.fetchStore(store.id);
+      _keep(await api.fetchStore(store.id));
       notifyListeners();
     } catch (_) {}
   }
 
   /// Opens or closes the store for new orders. Throws on failure.
   Future<void> setOpen(bool open) async {
-    _store = await api.setOpen(open);
+    _keep(await api.setOpen(open));
     notifyListeners();
   }
 

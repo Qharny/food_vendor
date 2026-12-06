@@ -86,6 +86,9 @@ void main() {
       expect(ago(now.subtract(const Duration(seconds: 20)), now: now), 'just now');
       expect(ago(now.subtract(const Duration(minutes: 12)), now: now), '12 min ago');
       expect(ago(now.subtract(const Duration(hours: 2)), now: now), '2 h ago');
+      expect(ago(now.subtract(const Duration(hours: 30)), now: now), 'yesterday');
+      expect(ago(now.subtract(const Duration(days: 4)), now: now), '4 days ago');
+      expect(ago(DateTime(2026, 3, 9), now: DateTime(2026, 12, 6)), '9 Mar 2026');
     });
 
     test('cedis', () => expect(cedis(45), '₵45.00'));

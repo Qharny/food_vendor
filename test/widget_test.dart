@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_vendor/main.dart';
 import 'package:food_vendor/state/connection.dart';
+import 'package:food_vendor/widgets/visuals.dart';
 
 import 'fake_api.dart';
 
@@ -63,7 +64,13 @@ void main() {
 
     expect(alert.ringing, isTrue);
     expect(find.text('#AB12CD'), findsOneWidget);
-    expect(find.text('2× Jollof rice, 1× Kelewele'), findsOneWidget);
+    // Each dish on its own line, with its count and a photo (a drawn plate
+    // when the item has none).
+    expect(find.text('Jollof rice'), findsOneWidget);
+    expect(find.text('2×'), findsOneWidget);
+    expect(find.text('Kelewele'), findsOneWidget);
+    expect(find.byType(FoodPhoto), findsNWidgets(2));
+    expect(find.text('Paid'), findsOneWidget);
     expect(find.textContaining('Answer in 4:'), findsOneWidget);
 
     await tester.tap(find.text('#AB12CD'));
