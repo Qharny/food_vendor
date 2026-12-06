@@ -96,16 +96,27 @@ class _HoursScreenState extends State<HoursScreen> {
       _snack('Open at least one day, or turn off "Open and close by itself".');
       return;
     }
+    // What this request carries. The controls stay usable while it runs, so
+    // the draft may move on before it answers.
+    final hours = _hours;
+    final auto = _auto;
     setState(() => _saving = true);
     final navigator = Navigator.of(context);
     try {
-      await context.read<Session>().setHours(_hours, autoOpen: _auto);
-      _saved = _hours;
-      _savedAuto = _auto;
-      _snack('Opening hours saved.');
-      navigator.pop();
+      await context.read<Session>().setHours(hours, autoOpen: auto);
+      _saved = hours;
+      _savedAuto = auto;
+      // The vendor left while it was saving (and confirmed losing changes).
+      if (!mounted) return;
+      if (_dirty) {
+        // Edited during the save: those edits aren't saved yet, so stay.
+        _snack("Saved. Changes made since then aren't saved yet.");
+      } else {
+        _snack('Opening hours saved.');
+        navigator.pop();
+      }
     } catch (e) {
-      _snack(friendlyError(e));
+      if (mounted) _snack(friendlyError(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

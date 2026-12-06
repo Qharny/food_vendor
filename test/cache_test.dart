@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_vendor/models/opening_hours.dart';
 import 'package:food_vendor/models/store_info.dart';
 import 'package:food_vendor/models/vendor_order.dart';
 import 'package:food_vendor/services/local_store.dart';
@@ -53,6 +56,67 @@ void main() {
       expect(cache.menu('s'), isNull);
       expect(cache.prepMinutes, 30);
     });
+  });
+
+  group('sign-out', () {
+    test('a menu or order fetch that lands after sign-out is not saved', () async {
+      final cache = LocalStore.memory();
+      final api = FakeVendorApi(orders: [orderRow(id: 'a')], menu: [...sampleMenu]);
+      final menu = MenuState(api, 'store-1', cache: cache);
+      final orders = OrdersState(api, 'store-1', cache: cache);
+      final menuHold = api.holds['fetchMenu'] = Completer<void>();
+      final ordersHold = api.holds['fetchOrders'] = Completer<void>();
+      final loads = [menu.load(), orders.refresh()];
+      await cache.clearCache();
+      menuHold.complete();
+      ordersHold.complete();
+      await Future.wait(loads);
+      expect(cache.menu('store-1'), isNull);
+      expect(cache.orders('store-1'), isNull);
+    });
+
+    test("a store reply for the last account isn't kept for the next one", () async {
+      final cache = LocalStore.memory();
+      final api = FakeVendorApi(
+        signedInAs: '+233241234567',
+        storeIdForPhone: {'+233241234567': 'store-1', '+233201111111': 'store-2'},
+      );
+      final session = Session(api, cache: cache);
+      await pumpEventQueue();
+      expect(session.phase, SessionPhase.linked);
+
+      // A refresh for A is in flight while A signs out and B signs in.
+      final storeA = api.store;
+      final hold = api.holds['fetchStore'] = Completer<void>();
+      final refresh = session.refreshStore();
+      api.holds.remove('fetchStore');
+      await api.signOut();
+      await pumpEventQueue();
+      api.store = const StoreInfo(id: 'store-2', name: 'Kofi Waakye', category: 'Local', deliveryFee: 10, isOpen: true);
+      await api.verifyCode('+233201111111', '123456');
+      await pumpEventQueue();
+      expect(session.store?.id, 'store-2');
+
+      // A's reply arrives last.
+      api.store = storeA;
+      hold.complete();
+      await refresh;
+      expect(session.store?.id, 'store-2');
+      expect(cache.store('+233201111111')?.id, 'store-2');
+      expect(cache.store('+233241234567'), isNull);
+    });
+  });
+
+  test('a save whose reply lands after sign-out fails instead of reporting success', () async {
+    final api = FakeVendorApi(signedInAs: '+233241234567');
+    final session = Session(api, cache: LocalStore.memory());
+    await pumpEventQueue();
+    final hold = api.holds['setHours'] = Completer<void>();
+    final saving = session.setHours(OpeningHours.starter, autoOpen: false);
+    await api.signOut();
+    hold.complete();
+    await expectLater(saving, throwsA(isA<SessionEnded>()));
+    expect(session.store, isNull);
   });
 
   group('cached state', () {

@@ -39,8 +39,14 @@ class FakeVendorApi implements VendorApi {
 
   void pushChange() => _changes.add(null);
 
+  /// Calls named here wait for their completer before answering, to test
+  /// what happens when something else runs while a request is in flight.
+  final holds = <String, Completer<void>>{};
+
   Future<T> _call<T>(String name, T Function() body) async {
     calls.add(name);
+    final hold = holds[name];
+    if (hold != null) await hold.future;
     final f = failNext;
     if (f != null) {
       failNext = null;

@@ -11,6 +11,7 @@ class MenuState extends ChangeNotifier {
   /// Starts from the menu saved last time, if there is one, so the screen
   /// isn't empty while [load] fetches.
   MenuState(this.api, this.storeId, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
+    _generation = this.cache.generation;
     final saved = this.cache.menu(storeId);
     if (saved != null) {
       _items = saved;
@@ -21,6 +22,10 @@ class MenuState extends ChangeNotifier {
   final VendorApi api;
   final String storeId;
   final LocalStore cache;
+
+  /// The cache generation this state belongs to; its saves are dropped once
+  /// a sign-out has cleared the cache.
+  late final int _generation;
 
   List<MenuItem> _items = const [];
   bool _loading = true;
@@ -121,7 +126,7 @@ class MenuState extends ChangeNotifier {
   /// Replaces the menu and saves it for the next launch.
   void _set(List<MenuItem> items) {
     _items = items;
-    cache.saveMenu(storeId, items);
+    cache.saveMenu(storeId, items, generation: _generation);
   }
 
   Future<void> _update(String itemId, Future<MenuItem> Function() call) async {

@@ -186,15 +186,34 @@ class SupabaseVendorApi implements VendorApi {
 
   @override
   Future<List<VendorOrder>> fetchSales(String storeId, DateTime since) async {
-    final rows = await _client
-        .from('orders')
-        .select(_orderColumns)
-        .eq('store_id', storeId)
-        .eq('vendor_status', 'ready')
-        .inFilter('status', VendorOrder.collectedStatuses)
-        .gte('created_at', since.toUtc().toIso8601String())
-        .order('created_at');
-    return [for (final r in rows) VendorOrder.fromRow(r)];
+    // The API caps a response at 1,000 rows, and a busy month can go past
+    // that. Page by position in (created_at, id) order rather than by
+    // offset: each page starts after the last row seen, so an order whose
+    // status changes mid-fetch can't shift rows and repeat or skip one.
+    // An older order collected during the fetch shows on the next one. Any
+    // failed page fails the whole fetch rather than returning partial totals.
+    const pageSize = 1000;
+    final orders = <VendorOrder>[];
+    ({String createdAt, String id})? after;
+    while (true) {
+      var query = _client
+          .from('orders')
+          .select(_orderColumns)
+          .eq('store_id', storeId)
+          .eq('vendor_status', 'ready')
+          .inFilter('status', VendorOrder.collectedStatuses)
+          .gte('created_at', since.toUtc().toIso8601String());
+      if (after case final a?) {
+        query = query.or('created_at.gt."${a.createdAt}",and(created_at.eq."${a.createdAt}",id.gt."${a.id}")');
+      }
+      final rows = await query
+          .order('created_at', ascending: true)
+          .order('id', ascending: true)
+          .limit(pageSize);
+      orders.addAll([for (final r in rows) VendorOrder.fromRow(r)]);
+      if (rows.length < pageSize) return orders;
+      after = (createdAt: rows.last['created_at'] as String, id: rows.last['id'] as String);
+    }
   }
 
   @override

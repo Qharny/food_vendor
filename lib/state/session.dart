@@ -27,6 +27,16 @@ enum SessionPhase {
   failed,
 }
 
+/// Thrown by a store action whose reply came back after its account signed
+/// out (or another signed in). Nothing was kept on the phone; the change may
+/// still have reached the server.
+class SessionEnded implements Exception {
+  const SessionEnded();
+
+  @override
+  String toString() => 'You were signed out before this finished.';
+}
+
 /// Who is signed in and which store they run.
 class Session extends ChangeNotifier {
   Session(this.api, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
@@ -37,6 +47,11 @@ class Session extends ChangeNotifier {
   final VendorApi api;
   final LocalStore cache;
   late final StreamSubscription<bool> _auth;
+
+  /// Bumped on every sign-out. A store request remembers the value (and the
+  /// phone) it started under, and its answer is dropped if either changed:
+  /// a slow reply for the last account mustn't land on the next one.
+  int _authGeneration = 0;
 
   SessionPhase _phase = SessionPhase.starting;
   StoreInfo? _store;
@@ -51,9 +66,11 @@ class Session extends ChangeNotifier {
 
   void _onSignedIn(bool signedIn) {
     if (!signedIn) {
+      _authGeneration++;
       _store = null;
       _message = null;
       // The next person to sign in on this phone mustn't see this shop.
+      // clearCache also refuses saves from fetches already in flight.
       cache.clearCache();
       _set(SessionPhase.signedOut);
     } else if (_phase == SessionPhase.starting || _phase == SessionPhase.signedOut) {
@@ -76,13 +93,16 @@ class Session extends ChangeNotifier {
   /// screen while this runs and is kept if the check can't get through;
   /// only a definite "no store for this number" replaces it.
   Future<void> link({bool quiet = false}) async {
+    final asked = _ask();
     _message = null;
     if (!quiet) _set(SessionPhase.linking);
     try {
       final storeId = await api.linkAccount();
-      _keep(await api.fetchStore(storeId));
+      if (!_keep(asked, await api.fetchStore(storeId))) return;
       _set(SessionPhase.linked);
     } catch (e) {
+      // Signed out (or someone else signed in) meanwhile: not ours to report.
+      if (!_current(asked)) return;
       final noStore = isNoStore(e);
       if (quiet && !noStore) return;
       _message = friendlyError(e);
@@ -94,11 +114,29 @@ class Session extends ChangeNotifier {
     }
   }
 
-  /// Sets the store and saves it for the next launch.
-  void _keep(StoreInfo store) {
+  /// Who a store request is being made for. Take it before the request.
+  ({int generation, String? phone, int cacheGeneration}) _ask() =>
+      (generation: _authGeneration, phone: api.phone, cacheGeneration: cache.generation);
+
+  bool _current(({int generation, String? phone, int cacheGeneration}) asked) =>
+      asked.generation == _authGeneration && asked.phone == api.phone;
+
+  /// Sets the store and saves it for the next launch, unless the session
+  /// that [asked] has ended. Returns whether it was kept.
+  bool _keep(({int generation, String? phone, int cacheGeneration}) asked, StoreInfo store) {
+    if (!_current(asked)) return false;
     _store = store;
-    final phone = api.phone;
-    if (phone != null) cache.saveStore(phone, store);
+    final phone = asked.phone;
+    if (phone != null) cache.saveStore(phone, store, generation: asked.cacheGeneration);
+    return true;
+  }
+
+  /// Runs a store request and keeps its answer, or throws [SessionEnded]
+  /// if the session that made it has ended, so callers never report
+  /// success for a reply that was dropped.
+  Future<void> _request(Future<StoreInfo> Function() call) async {
+    final asked = _ask();
+    if (!_keep(asked, await call())) throw const SessionEnded();
   }
 
   /// link_vendor_account's "no store for this number" (FH404; older
@@ -113,7 +151,9 @@ class Session extends ChangeNotifier {
     required String ownerName,
     String? description,
   }) async {
-    _keep(await api.createStore(name: name, category: category, ownerName: ownerName, description: description));
+    await _request(
+      () => api.createStore(name: name, category: category, ownerName: ownerName, description: description),
+    );
     _message = null;
     _set(SessionPhase.linked);
   }
@@ -130,7 +170,7 @@ class Session extends ChangeNotifier {
     String? imageUrl,
     String? storefrontImageUrl,
   }) async {
-    _keep(await api.updateStore(
+    await _request(() => api.updateStore(
       name: name,
       category: category,
       ownerName: ownerName,
@@ -149,13 +189,13 @@ class Session extends ChangeNotifier {
 
   /// Saves opening hours. Throws on failure.
   Future<void> setHours(OpeningHours hours, {required bool autoOpen}) async {
-    _keep(await api.setHours(hours, autoOpen: autoOpen));
+    await _request(() => api.setHours(hours, autoOpen: autoOpen));
     notifyListeners();
   }
 
   /// Publishes the draft. Throws, naming what's missing, on failure.
   Future<void> goLive() async {
-    _keep(await api.goLive());
+    await _request(() => api.goLive());
     notifyListeners();
   }
 
@@ -165,14 +205,14 @@ class Session extends ChangeNotifier {
     final store = _store;
     if (store == null) return;
     try {
-      _keep(await api.fetchStore(store.id));
+      await _request(() => api.fetchStore(store.id));
       notifyListeners();
     } catch (_) {}
   }
 
   /// Opens or closes the store for new orders. Throws on failure.
   Future<void> setOpen(bool open) async {
-    _keep(await api.setOpen(open));
+    await _request(() => api.setOpen(open));
     notifyListeners();
   }
 

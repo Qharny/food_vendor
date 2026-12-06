@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -20,32 +22,74 @@ class ReviewsScreen extends StatefulWidget {
 }
 
 class _ReviewsScreenState extends State<ReviewsScreen> {
+  /// Waiting for the menu before asking for reviews.
+  bool _waitingForMenu = false;
+
+  /// The menu couldn't be loaded, so dish reviews can't be asked for.
+  String? _menuError;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<void> _load() {
-    final ids = [for (final i in context.read<MenuState>().items) i.id];
-    return context.read<ReviewsState>().load(ids);
+  /// Dish reviews are looked up by the menu's item ids, so the menu has to
+  /// be in first: asking with no ids would come back as shop reviews only
+  /// and be saved as if that were everything.
+  Future<void> _load() async {
+    final menu = context.read<MenuState>();
+    final reviews = context.read<ReviewsState>();
+    bool menuMissing() => menu.loadError != null && menu.items.isEmpty;
+    setState(() => _waitingForMenu = true);
+    try {
+      if (menu.loading) await _settled(menu);
+      if (menuMissing()) await menu.load();
+    } finally {
+      if (mounted) setState(() => _waitingForMenu = false);
+    }
+    if (!mounted) return;
+    if (menuMissing()) {
+      setState(() => _menuError = menu.loadError);
+      return;
+    }
+    setState(() => _menuError = null);
+    await reviews.load([for (final i in menu.items) i.id]);
+  }
+
+  /// Completes once [menu] has finished its first load.
+  static Future<void> _settled(MenuState menu) {
+    final done = Completer<void>();
+    void check() {
+      if (!menu.loading && !done.isCompleted) {
+        menu.removeListener(check);
+        done.complete();
+      }
+    }
+    menu.addListener(check);
+    check();
+    return done.future;
   }
 
   @override
   Widget build(BuildContext context) {
     final reviews = context.watch<ReviewsState>();
     final text = Theme.of(context).textTheme;
+    final error = _menuError ?? reviews.loadError;
 
     Widget body;
-    if (!reviews.hasData && reviews.loadError == null) {
-      body = reviews.loading ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink();
+    if (reviews.loading || (_waitingForMenu && !reviews.hasData)) {
+      // First load, or a retry after it failed: show it's working.
+      body = const Center(child: CircularProgressIndicator());
+    } else if (!reviews.hasData && error == null) {
+      body = const SizedBox.shrink();
     } else if (!reviews.hasData) {
       body = ListView(
         children: [
           EmptyState(
             illustration: Illustrations.reviews,
             title: "Couldn't load reviews",
-            body: reviews.loadError,
+            body: error,
             action: OutlinedButton.icon(
               onPressed: _load,
               icon: const Icon(Icons.refresh),
@@ -58,8 +102,15 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       body = RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          children: const [
-            EmptyState(
+          // Pull-to-refresh must work when the content is shorter than the screen.
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                child: Text("Showing saved reviews. Couldn't refresh: $error", style: text.bodySmall),
+              ),
+            const EmptyState(
               illustration: Illustrations.reviews,
               title: 'No reviews yet',
               body: 'After a delivery, customers can rate your shop and your dishes. Their reviews show up here.',
@@ -72,12 +123,13 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       body = RefreshIndicator(
         onRefresh: _load,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 32),
           children: [
-            if (reviews.loadError != null)
+            if (error != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                child: Text("Showing saved reviews. Couldn't refresh: ${reviews.loadError}", style: text.bodySmall),
+                child: Text("Showing saved reviews. Couldn't refresh: $error", style: text.bodySmall),
               ),
             const Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 0), child: _Summary()),
             const SizedBox(height: 20),

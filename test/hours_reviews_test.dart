@@ -69,6 +69,11 @@ void main() {
       // Saturday 00:30, still open from Friday: closes at 2am.
       expect(week.nextChange(DateTime(2026, 12, 12, 0, 30)), (at: DateTime(2026, 12, 12, 2, 0), opens: false));
       expect(const OpeningHours({}).nextChange(DateTime(2026, 12, 7)), isNull);
+      // Late on a day with nothing left to open: the search steps to the
+      // next calendar midnight (on a 25-hour DST day, adding 24 hours never
+      // got there and the store screen hung).
+      final sundayOnly = OpeningHours({7: const DayHours(600, 1200)});
+      expect(sundayOnly.nextChange(DateTime(2026, 11, 1, 23, 0)), (at: DateTime(2026, 11, 8, 10, 0), opens: true));
     });
 
     test('round-trips the backend shape and summarises the week', () {

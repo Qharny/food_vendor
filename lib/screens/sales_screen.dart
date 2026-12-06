@@ -19,9 +19,12 @@ class SalesScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     Widget body;
-    if (!sales.hasData && sales.loadError == null) {
-      // Only spins while a fetch runs; the tab starts one when opened.
-      body = sales.loading ? const Center(child: CircularProgressIndicator()) : const SizedBox.shrink();
+    if (sales.loading) {
+      // First fetch, or a retry after it failed: show it's working.
+      body = const Center(child: CircularProgressIndicator());
+    } else if (!sales.hasData && sales.loadError == null) {
+      // The tab starts a fetch when opened.
+      body = const SizedBox.shrink();
     } else if (!sales.hasData) {
       body = ListView(
         children: [
@@ -41,6 +44,8 @@ class SalesScreen extends StatelessWidget {
       body = RefreshIndicator(
         onRefresh: () => sales.load(force: true),
         child: ListView(
+          // Pull-to-refresh must work when the content is shorter than the screen.
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           children: [
             const _PeriodPicker(),
@@ -172,7 +177,7 @@ class _Chart extends StatelessWidget {
     final sales = context.watch<SalesState>();
     final text = Theme.of(context).textTheme;
     final buckets = sales.buckets;
-    final selected = sales.selected;
+    final selected = sales.selectedIn(buckets);
     final top = buckets.fold<double>(0, (m, b) => b.amount > m ? b.amount : m);
     final pick = buckets[selected];
     final hourly = sales.period == SalesPeriod.today;
@@ -211,7 +216,7 @@ class _Chart extends StatelessWidget {
                           '${cedis(buckets[i].amount)}',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => sales.select(i),
+                        onTap: () => sales.select(buckets[i]),
                         child: Align(
                           alignment: Alignment.bottomCenter,
                           child: AnimatedContainer(
@@ -290,10 +295,15 @@ class _PaymentSplit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final split = context.select<SalesState, ({double cash, double paid})>((s) => s.split);
+    final split = context.select<SalesState, ({double cash, double paid, double unpaid})>((s) => s.split);
     final text = Theme.of(context).textTheme;
-    final total = split.cash + split.paid;
-    final paidShare = total == 0 ? 0.0 : split.paid / total;
+    final total = split.cash + split.paid + split.unpaid;
+    // One bar, coloured by share; amounts are in pesewas so flexes are whole.
+    final segments = [
+      (split.paid, AppColors.ready),
+      (split.cash, AppColors.caution),
+      (split.unpaid, AppColors.inkSoft),
+    ];
 
     Widget row(IconData icon, Color colour, String label, double amount) => Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -312,29 +322,30 @@ class _PaymentSplit extends StatelessWidget {
       children: [
         Text('How customers paid', style: text.titleMedium),
         const SizedBox(height: 12),
-        // One bar, two colours: the share paid in the app against cash.
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: SizedBox(
             height: 12,
             child: Row(
               children: [
-                if (paidShare > 0)
-                  Expanded(
-                    flex: (paidShare * 1000).round(),
-                    child: Container(color: AppColors.ready),
-                  ),
-                if (paidShare < 1)
-                  Expanded(
-                    flex: ((1 - paidShare) * 1000).round(),
-                    child: Container(color: AppColors.caution),
-                  ),
+                if (total == 0)
+                  Expanded(child: Container(color: AppColors.caution))
+                else
+                  for (final (amount, colour) in segments)
+                    if (amount > 0)
+                      Expanded(
+                        flex: (amount * 100).round().clamp(1, 1 << 30),
+                        child: Container(color: colour),
+                      ),
               ],
             ),
           ),
         ),
         row(Icons.phone_android, AppColors.ready, 'Mobile money or card', split.paid),
         row(Icons.payments_outlined, AppColors.caution, 'Cash to the rider', split.cash),
+        // Collected orders the backend hasn't marked paid: not counted as
+        // money in, and shown only when there are some.
+        if (split.unpaid > 0) row(Icons.hourglass_empty, AppColors.inkSoft, 'Not marked paid yet', split.unpaid),
       ],
     );
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_vendor/main.dart';
@@ -43,7 +45,7 @@ void main() {
       await sales.load();
 
       expect((sales.orderCount, sales.total), (2, 110.0));
-      expect(sales.split, (cash: 55.0, paid: 55.0));
+      expect(sales.split, (cash: 55.0, paid: 55.0, unpaid: 0.0));
       expect(sales.bestSellers().first, (foodItemId: 'jollof', quantity: 4));
       // Today by hour, 6am to 10pm; the 9am and 1pm bars hold the sales.
       final hours = sales.buckets;
@@ -59,6 +61,45 @@ void main() {
       sales.setPeriod(SalesPeriod.month);
       expect(sales.orderCount, 4);
       expect(sales.buckets, hasLength(30));
+    });
+
+    test('unpaid collected orders are not counted as paid', () async {
+      final api = FakeVendorApi(orders: [
+        sale('a', now, hour: 9),
+        sale('b', now, hour: 10, cash: true),
+        {...sale('c', now, hour: 11), 'payment_state': 'unpaid'},
+      ]);
+      final sales = SalesState(api, 'store-1', clock: () => now);
+      await sales.load();
+      expect(sales.split, (cash: 55.0, paid: 55.0, unpaid: 55.0));
+      expect(sales.total, 165.0);
+    });
+
+    test('the picked bar stays on its hour when an earlier hour appears', () async {
+      final api = FakeVendorApi(orders: [sale('a', now, hour: 9)]);
+      final sales = SalesState(api, 'store-1', clock: () => now);
+      await sales.load();
+      final sixAm = sales.buckets.first;
+      sales.select(sixAm);
+      expect(sales.buckets[sales.selected].start.hour, 6);
+
+      api.orders.add(sale('b', now, hour: 5));
+      await sales.load(force: true);
+      expect(sales.buckets.first.start.hour, 5);
+      expect(sales.buckets[sales.selected].start.hour, 6);
+    });
+
+    test('a fetch that lands after sign-out does not re-save the sales', () async {
+      final cache = LocalStore.memory();
+      final api = FakeVendorApi(orders: [sale('a', now)]);
+      final sales = SalesState(api, 'store-1', cache: cache, clock: () => now);
+      final hold = api.holds['fetchSales'] = Completer<void>();
+      final loading = sales.load();
+      await cache.clearCache();
+      hold.complete();
+      await loading;
+      expect(sales.total, 55.0);
+      expect(cache.sales('store-1'), isNull);
     });
 
     test('does not refetch within two minutes, and keeps saved sales offline', () async {
