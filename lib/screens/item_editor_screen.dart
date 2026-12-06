@@ -11,7 +11,7 @@ import '../utils/error_message.dart';
 import '../widgets/photo_field.dart';
 
 /// Add a menu item, or change one: name, price, section, a line about it,
-/// a photo, and whether it's in stock.
+/// a photo, dietary labels, and whether it's in stock.
 class ItemEditorScreen extends StatefulWidget {
   const ItemEditorScreen({super.key, this.item});
 
@@ -29,6 +29,7 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
   late final _about = TextEditingController(text: widget.item?.description);
   late String? _photo = widget.item?.imageUrl;
   late bool _available = widget.item?.available ?? true;
+  late final Set<String> _diets = {...?widget.item?.diets};
   String? _error;
   bool _busy = false;
 
@@ -73,6 +74,7 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
         description: _about.text.trim(),
         imageUrl: _photo != widget.item?.imageUrl ? _photo : null,
         available: _available,
+        diets: _diets,
       );
       navigator.pop(true);
     } catch (e) {
@@ -185,6 +187,31 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
             url: _photo,
             aspectRatio: 4 / 3,
             onUploaded: (url) async => setState(() => _photo = url),
+          ),
+          const SizedBox(height: 16),
+          Text('Dietary labels (optional)', style: text.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            'Customers who filter by diet only see items labelled here. Tick only what is true for every portion.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (key, label) in MenuItem.dietOptions)
+                FilterChip(
+                  key: Key('diet-$key'),
+                  label: Text(label),
+                  selected: _diets.contains(key),
+                  onSelected: (on) => setState(() {
+                    on ? _diets.add(key) : _diets.remove(key);
+                    // Vegan food is vegetarian too; the server adds it either way.
+                    if (on && key == 'vegan') _diets.add('vegetarian');
+                  }),
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           SwitchListTile(

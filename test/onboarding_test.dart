@@ -148,6 +148,34 @@ void main() {
     expect(find.text('Jollof with chicken'), findsOneWidget);
   });
 
+  testWidgets('label an item vegan, which also makes it vegetarian', (tester) async {
+    final api = FakeVendorApi(signedInAs: '+233241234567', menu: [...sampleMenu]);
+    await _launch(tester, api);
+    await tester.tap(find.text('Menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jollof rice'));
+    await tester.pumpAndSettle();
+
+    await _scrollTo(tester, find.byKey(const Key('diet-vegan')));
+    await tester.tap(find.byKey(const Key('diet-vegan')));
+    await tester.pump();
+    expect(tester.widget<FilterChip>(find.byKey(const Key('diet-vegetarian'))).selected, isTrue);
+
+    await _scrollTo(tester, find.byKey(const Key('save-item')));
+    await tester.tap(find.byKey(const Key('save-item')));
+    await tester.pumpAndSettle();
+    expect(api.calls.where((c) => c.startsWith('setItemDiets:jollof:')), hasLength(1));
+    expect(api.menu.firstWhere((m) => m.id == 'jollof').diets, {'vegan', 'vegetarian'});
+
+    // Saving again without touching the labels doesn't send them again.
+    await tester.tap(find.text('Jollof rice'));
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.byKey(const Key('save-item')));
+    await tester.tap(find.byKey(const Key('save-item')));
+    await tester.pumpAndSettle();
+    expect(api.calls.where((c) => c.startsWith('setItemDiets:')), hasLength(1));
+  });
+
   testWidgets('delete an item after confirming', (tester) async {
     final api = FakeVendorApi(signedInAs: '+233241234567', menu: [...sampleMenu]);
     await _launch(tester, api);
