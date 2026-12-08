@@ -8,7 +8,7 @@ import '../utils/error_message.dart';
 enum ReviewFilter { all, shop, dishes, low }
 
 /// Customer reviews of the store and its dishes. Read-only: customers write
-/// them in the FoodHub app.
+/// them in the Mo Tsɔmi app.
 class ReviewsState extends ChangeNotifier {
   ReviewsState(this.api, this.storeId, {LocalStore? cache}) : cache = cache ?? LocalStore.memory() {
     _generation = this.cache.generation;

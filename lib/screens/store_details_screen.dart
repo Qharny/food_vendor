@@ -145,7 +145,7 @@ class _StoreDetailsScreenState extends State<StoreDetailsScreen> {
           if (widget.creating) ...[
             const SizedBox(height: 12),
             Text(
-              'FoodHub sets the delivery fee and minimum order for every store.',
+              'Mo Tsɔmi sets the delivery fee and minimum order for every store.',
               style: text.bodySmall,
             ),
           ],

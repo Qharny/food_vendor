@@ -6,7 +6,7 @@ import '../theme.dart';
 import '../utils/phone.dart';
 import 'store_details_screen.dart';
 
-/// Signed in, but this number has no store: open one, or (if FoodHub set
+/// Signed in, but this number has no store: open one, or (if Mo Tsɔmi set
 /// one up for a different number) switch numbers.
 class NoStoreScreen extends StatelessWidget {
   const NoStoreScreen({super.key});
@@ -26,7 +26,7 @@ class NoStoreScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Sell on FoodHub', style: text.titleMedium?.copyWith(color: AppColors.brandInk)),
+                  Text('Sell on Mo Tsɔmi', style: text.titleMedium?.copyWith(color: AppColors.brandInk)),
                   const SizedBox(height: 4),
                   Text('Open your store', style: text.headlineMedium),
                   const SizedBox(height: 12),
@@ -47,7 +47,7 @@ class NoStoreScreen extends StatelessWidget {
                   OutlinedButton(onPressed: session.signOut, child: const Text('Use another number')),
                   const SizedBox(height: 20),
                   Text(
-                    'Already agreed with FoodHub to be listed? They may have used another number. '
+                    'Already agreed with Mo Tsɔmi to be listed? They may have used another number. '
                     'Sign in with that one, or tap below if they\'ve just added this one.',
                     style: text.bodySmall?.copyWith(height: 1.4),
                   ),

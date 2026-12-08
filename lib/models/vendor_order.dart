@@ -19,7 +19,7 @@ enum OrderStage {
   /// Collected by the rider, or rejected by the shop itself. Not shown.
   done,
 
-  /// Taken back by the customer or FoodHub after the shop saw it.
+  /// Taken back by the customer or Mo Tsɔmi after the shop saw it.
   cancelled,
 
   /// Cancelled because nobody answered within [acceptWindow].

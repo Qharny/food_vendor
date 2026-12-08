@@ -4,7 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 
 /// Whether the phone has a network. Actions are disabled offline: accepting
-/// an order that can't reach FoodHub would tell the customer nothing.
+/// an order that can't reach Mo Tsɔmi would tell the customer nothing.
 class Connection extends ChangeNotifier {
   Connection(Stream<bool> changes, {bool initial = true}) : _online = initial {
     _sub = changes.listen((online) {

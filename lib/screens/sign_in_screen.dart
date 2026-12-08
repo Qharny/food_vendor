@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../utils/error_message.dart';
 import '../utils/phone.dart';
 
-/// Phone and SMS code. There is no sign-up: FoodHub adds the shop's number
+/// Phone and SMS code. There is no sign-up: Mo Tsɔmi adds the shop's number
 /// from the admin dashboard, and the first sign-in links it.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -86,14 +86,14 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('FoodHub Vendor', style: text.titleMedium?.copyWith(color: AppColors.brandInk)),
+                  Text('Mo Tsɔmi Shop', style: text.titleMedium?.copyWith(color: AppColors.brandInk)),
                   const SizedBox(height: 4),
                   Text(codeStep ? 'Enter the code' : 'Sign in to your store', style: text.headlineMedium),
                   const SizedBox(height: 8),
                   Text(
                     codeStep
                         ? 'We texted a 6-digit code to ${formatGhanaPhone(_sentTo)}.'
-                        : 'Use the phone number you gave FoodHub for your shop.',
+                        : 'Use the phone number you gave Mo Tsɔmi for your shop.',
                     style: text.bodyLarge?.copyWith(color: AppColors.inkSoft),
                   ),
                   const SizedBox(height: 28),

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos of your dishes and your shop for your FoodHub store.</string>
+	<string>Take photos of your dishes and your shop for your Mo Tsɔmi store.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos of your dishes and your shop for your FoodHub store.</string>
+	<string>Choose photos of your dishes and your shop for your Mo Tsɔmi store.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pin your shop on the map so riders can find it.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>FoodHub Vendor</string>
+	<string>Mo Tsɔmi Shop</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -21,7 +21,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>food_vendor</string>
+	<string>Mo Tsɔmi Shop</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

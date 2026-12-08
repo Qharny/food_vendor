@@ -122,7 +122,7 @@ void main() {
     expect(find.textContaining('No new orders'), findsOneWidget);
     await tester.tap(find.text('Store'));
     await tester.pumpAndSettle();
-    expect(find.text('New on FoodHub'), findsOneWidget);
+    expect(find.text('New on Mo Tsɔmi'), findsOneWidget);
   });
 
   testWidgets('edit an item, and refuse an empty price', (tester) async {
@@ -233,7 +233,7 @@ void main() {
     await _launch(tester, api);
     await tester.tap(find.text('Store'));
     await tester.pumpAndSettle();
-    expect(find.text('FoodHub has paused your store'), findsOneWidget);
+    expect(find.text('Mo Tsɔmi has paused your store'), findsOneWidget);
     expect(find.textContaining('Missed 3 orders'), findsOneWidget);
   });
 }

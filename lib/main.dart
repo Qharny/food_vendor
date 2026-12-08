@@ -26,7 +26,7 @@ Future<void> main() async {
   } catch (e) {
     runApp(MaterialApp(
       theme: buildTheme(),
-      home: MessageScreen(title: "FoodHub Vendor can't start", body: e.toString()),
+      home: MessageScreen(title: "Mo Tsɔmi Shop can't start", body: e.toString()),
     ));
   }
 }
@@ -69,7 +69,7 @@ class VendorApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => Session(api, cache: cache)),
       ],
       child: MaterialApp(
-        title: 'FoodHub Vendor',
+        title: 'Mo Tsɔmi Shop',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: _Gate(alert: alert, keepAwake: keepAwake),

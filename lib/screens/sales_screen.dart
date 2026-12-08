@@ -85,7 +85,7 @@ class SalesScreen extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    "Food sales from orders riders collected. FoodHub's fees and payouts aren't included.",
+                    "Food sales from orders riders collected. Mo Tsɔmi's fees and payouts aren't included.",
                     style: text.bodySmall,
                   ),
                 ),

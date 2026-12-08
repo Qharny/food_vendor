@@ -34,7 +34,7 @@ String? hoursSummary(OpeningHours hours) {
 }
 
 /// The week's opening times, with a bar per day showing when the shop is
-/// open, and the choice to let FoodHub open and close the shop on them.
+/// open, and the choice to let Mo Tsɔmi open and close the shop on them.
 class HoursScreen extends StatefulWidget {
   const HoursScreen({super.key});
 
@@ -259,7 +259,7 @@ class _AutoOpen extends StatelessWidget {
                     Text('Open and close by itself', style: text.titleMedium),
                     const SizedBox(height: 2),
                     Text(
-                      'FoodHub opens your shop at opening time and closes it at closing time, even with this '
+                      'Mo Tsɔmi opens your shop at opening time and closes it at closing time, even with this '
                       'phone off. You can still open or close early yourself.',
                       style: text.bodyMedium?.copyWith(color: AppColors.inkSoft, height: 1.35),
                     ),

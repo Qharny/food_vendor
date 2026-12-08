@@ -80,6 +80,22 @@ flutter:
     - .env
     - assets/sounds/new_order.wav
     - assets/illustrations/
+    - assets/fonts/OFL-NotoSans.txt
+
+  # Ghanaian letters (ɛ ɔ ŋ, as in "Mo Tsɔmi") cut from Noto Sans. Figtree and
+  # Bricolage Grotesque don't have them, so the text styles fall back to this.
+  fonts:
+    - family: GhanaLetters
+      fonts:
+        - asset: assets/fonts/GhanaLetters-400.ttf
+        - asset: assets/fonts/GhanaLetters-500.ttf
+          weight: 500
+        - asset: assets/fonts/GhanaLetters-600.ttf
+          weight: 600
+        - asset: assets/fonts/GhanaLetters-700.ttf
+          weight: 700
+        - asset: assets/fonts/GhanaLetters-800.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:
