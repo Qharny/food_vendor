@@ -126,7 +126,7 @@ class _StatusLine extends StatelessWidget {
         return Text(by == null ? 'Preparing' : 'Preparing. You said ready by ${clockTime(by)}.', style: style);
       case OrderStage.ready:
         return Text(
-          order.riderAssigned ? 'Ready. Hand it to the FoodHub rider.' : 'Ready. Waiting for a rider.',
+          order.riderAssigned ? 'Ready. Hand it to the Mo Tsɔmi rider.' : 'Ready. Waiting for a rider.',
           style: style,
         );
       case OrderStage.cancelled:

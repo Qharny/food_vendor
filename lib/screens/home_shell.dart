@@ -65,7 +65,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _orders.addListener(_syncAlert);
     WidgetsBinding.instance.addObserver(this);
     if (widget.keepAwake) WakelockPlus.enable();
-    // Picks up FoodHub's side: probation ending, an automatic close or a pause.
+    // Picks up Mo Tsɔmi's side: probation ending, an automatic close or a pause.
     _storeRefresh = Timer.periodic(const Duration(minutes: 2), (_) => context.read<Session>().refreshStore());
     // A tapped phone notification is about an order or the store: show the board.
     _notificationTaps = PushService.instance.opened.listen((_) {

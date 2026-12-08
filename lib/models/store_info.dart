@@ -7,7 +7,7 @@ enum StoreStatus {
   /// Visible to customers.
   live,
 
-  /// Hidden by FoodHub (or automatically, after missed orders).
+  /// Hidden by Mo Tsɔmi (or automatically, after missed orders).
   suspended,
 }
 
@@ -29,14 +29,14 @@ class StoreInfo {
   final bool isOpen;
   final StoreStatus status;
 
-  /// New on FoodHub: a daily order limit until the first few are delivered.
+  /// New on Mo Tsɔmi: a daily order limit until the first few are delivered.
   final bool probation;
   final String? suspendedReason;
 
   /// Null until the vendor sets hours.
   final OpeningHours? openingHours;
 
-  /// FoodHub opens and closes the store at [openingHours].
+  /// Mo Tsɔmi opens and closes the store at [openingHours].
   final bool autoOpen;
 
   const StoreInfo({

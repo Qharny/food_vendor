@@ -108,7 +108,7 @@ class OrdersState extends ChangeNotifier {
   }
 
   /// Orders the shop was dealing with that are now off: taken back by the
-  /// customer or FoodHub, or missed. Shown greyed until dismissed.
+  /// customer or Mo Tsɔmi, or missed. Shown greyed until dismissed.
   List<VendorOrder> get closed => [...at(OrderStage.cancelled), ...at(OrderStage.missed)];
 
   /// True while any order is waiting for an answer: the alert rings.

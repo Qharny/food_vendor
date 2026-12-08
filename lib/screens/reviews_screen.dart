@@ -13,7 +13,7 @@ import '../widgets/visuals.dart';
 
 /// What customers say about the shop and its dishes: the average and how
 /// the stars spread, then each review with its photos and the dish it's
-/// about. Customers write reviews in the FoodHub app; this is read-only.
+/// about. Customers write reviews in the Mo Tsɔmi app; this is read-only.
 class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
 

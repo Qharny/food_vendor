@@ -109,7 +109,7 @@ class FakeVendorApi implements VendorApi {
   @override
   Future<String> linkAccount() => _call('linkAccount', () {
         final id = storeIdForPhone[signedInAs];
-        if (id == null) throw const PostgrestException(message: "This number doesn't have a store on FoodHub yet.", code: 'FH404');
+        if (id == null) throw const PostgrestException(message: "This number doesn't have a store on Mo Tsɔmi yet.", code: 'FH404');
         return id;
       });
 

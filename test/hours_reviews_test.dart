@@ -116,7 +116,7 @@ void main() {
     });
   });
 
-  testWidgets('set opening hours and let FoodHub open and close the shop', (tester) async {
+  testWidgets('set opening hours and let Mo Tsɔmi open and close the shop', (tester) async {
     final api = await launchOnStore(tester);
     expect(find.textContaining('Not set'), findsOneWidget);
 

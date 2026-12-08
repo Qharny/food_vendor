@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// FoodHub's palette (shared with the customer and rider apps), tuned for a
+/// Mo Tsɔmi's palette (shared with the customer and rider apps), tuned for a
 /// phone propped on a shop counter: darker ink so text holds up in a bright
 /// shop, and one colour per order stage so a glance says what needs doing.
 class AppColors {
@@ -60,7 +60,9 @@ ThemeData buildTheme() {
     bodyMedium: GoogleFonts.figtree(fontSize: 16, color: AppColors.ink),
     bodySmall: GoogleFonts.figtree(fontSize: 14, color: AppColors.inkSoft),
     labelLarge: GoogleFonts.figtree(fontSize: 17, fontWeight: FontWeight.w700),
-  );
+  // Figtree has no ɛ, ɔ or ŋ (the ɔ in "Mo Tsɔmi"): fall back to the
+  // few-KB cut of Noto Sans in assets/fonts, not the phone's font.
+  ).apply(fontFamilyFallback: const ['Figtree', 'GhanaLetters']);
   return base.copyWith(
     textTheme: text,
     appBarTheme: AppBarTheme(

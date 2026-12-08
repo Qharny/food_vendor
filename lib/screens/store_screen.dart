@@ -42,9 +42,9 @@ class StoreScreen extends StatelessWidget {
           if (store.status == StoreStatus.suspended)
             _Banner(
               colour: AppColors.closedTint,
-              title: 'FoodHub has paused your store',
+              title: 'Mo Tsɔmi has paused your store',
               body: '${store.suspendedReason ?? 'Customers can\'t see it for now.'} '
-                  'Finish any orders you still have, then call FoodHub to get it back.',
+                  'Finish any orders you still have, then call Mo Tsɔmi to get it back.',
             )
           else ...[
             const OpenSwitch(large: true),
@@ -64,7 +64,7 @@ class StoreScreen extends StatelessWidget {
             const SizedBox(height: 12),
             const _Banner(
               colour: AppColors.preparingTint,
-              title: 'New on FoodHub',
+              title: 'New on Mo Tsɔmi',
               body: 'You can take a limited number of orders each day for now. The limit lifts once your first '
                   'orders are delivered. Missing orders (not answering in 5 minutes) can pause your store.',
             ),
@@ -124,7 +124,7 @@ class StoreScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'FoodHub sets the delivery fee and minimum order.',
+            'Mo Tsɔmi sets the delivery fee and minimum order.',
             style: text.bodySmall,
           ),
           const SizedBox(height: 28),
@@ -136,7 +136,7 @@ class StoreScreen extends StatelessWidget {
             ),
             child: Text(
               'New orders only ring while this app is open on screen. Keep the phone plugged in on the counter '
-              'with FoodHub Vendor showing, and the volume up.',
+              'with Mo Tsɔmi Shop showing, and the volume up.',
               style: text.bodyMedium,
             ),
           ),
@@ -145,7 +145,7 @@ class StoreScreen extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => launchUrl(Uri(scheme: 'tel', path: support)),
               icon: const Icon(Icons.call_outlined),
-              label: Text('Call FoodHub  ${formatGhanaPhone(support)}'),
+              label: Text('Call Mo Tsɔmi  ${formatGhanaPhone(support)}'),
             ),
             const SizedBox(height: 12),
           ],
@@ -179,7 +179,7 @@ class StoreScreen extends StatelessWidget {
     );
   }
 
-  /// "Closes by itself at 9:00 PM", when FoodHub runs the store's hours.
+  /// "Closes by itself at 9:00 PM", when Mo Tsɔmi runs the store's hours.
   /// Store hours are Ghana time, which is UTC all year.
   static String? _nextChange(StoreInfo store, {DateTime? now}) {
     final hours = store.openingHours;

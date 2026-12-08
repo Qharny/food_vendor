@@ -129,7 +129,7 @@ class _LocationScreenState extends State<LocationScreen> {
                   ),
                   children: [
                     if (LocationScreen.showTiles)
-                      TileLayer(urlTemplate: _tiles, userAgentPackageName: 'com.foodhub.vendor'),
+                      TileLayer(urlTemplate: _tiles, userAgentPackageName: 'com.motsomi.shop'),
                     if (LocationScreen.showTiles)
                       const SimpleAttributionWidget(source: Text('OpenStreetMap contributors')),
                   ],

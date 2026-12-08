@@ -12,7 +12,7 @@ import '../models/vendor_order.dart';
 import 'idempotent_rpc.dart';
 import 'push_service.dart';
 
-/// Everything the vendor app asks of FoodHub's backend. The screens only
+/// Everything the vendor app asks of Mo Tsɔmi's backend. The screens only
 /// see this interface, so tests can swap in a fake.
 abstract class VendorApi {
   bool get signedIn;
@@ -77,7 +77,7 @@ abstract class VendorApi {
   /// Publishes the draft. Throws listing what's missing.
   Future<StoreInfo> goLive();
 
-  /// Saves the week's hours, and whether FoodHub opens and closes the
+  /// Saves the week's hours, and whether Mo Tsɔmi opens and closes the
   /// store on them.
   Future<StoreInfo> setHours(OpeningHours hours, {required bool autoOpen});
 

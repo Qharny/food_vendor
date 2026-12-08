@@ -6,7 +6,7 @@ import '../services/vendor_api.dart';
 import '../utils/error_message.dart';
 
 /// The store's menu: in-stock switches and prices. Adding or removing items
-/// is done by FoodHub from the admin dashboard.
+/// is done by Mo Tsɔmi from the admin dashboard.
 class MenuState extends ChangeNotifier {
   /// Starts from the menu saved last time, if there is one, so the screen
   /// isn't empty while [load] fetches.

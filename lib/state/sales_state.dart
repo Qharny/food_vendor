@@ -21,7 +21,7 @@ class SalesBucket {
 typedef BestSeller = ({String foodItemId, int quantity});
 
 /// The store's sales: food value of orders the rider collected, over the
-/// last 30 days. FoodHub's fees and payouts aren't known to the app, so
+/// last 30 days. Mo Tsɔmi's fees and payouts aren't known to the app, so
 /// they aren't shown or guessed at.
 class SalesState extends ChangeNotifier {
   SalesState(this.api, this.storeId, {LocalStore? cache, DateTime Function()? clock})

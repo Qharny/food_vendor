@@ -132,7 +132,7 @@ class _SetupScreenState extends State<SetupScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            'FoodHub sets your delivery fee (${cedis(store.deliveryFee)})'
+            'Mo Tsɔmi sets your delivery fee (${cedis(store.deliveryFee)})'
             '${store.minOrder == null ? '' : ' and minimum order (${cedis(store.minOrder!)})'}. '
             "For your first few days you can take a limited number of orders each day. "
             'That limit lifts once your first orders are delivered without problems.',
