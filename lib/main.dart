@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'screens/home_shell.dart';
 import 'screens/no_store_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'services/crash_reporting.dart';
 import 'services/local_store.dart';
 import 'services/order_alert.dart';
 import 'services/push_service.dart';
@@ -19,11 +20,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final api = await SupabaseVendorApi.connect();
-    runApp(VendorApp(api: api, connection: Connection.device(), cache: await _openCache()));
+    final cache = await _openCache();
+    // Crash reports; off until SENTRY_DSN is set in .env.
+    await CrashReporting.start(
+      () => runApp(VendorApp(api: api, connection: Connection.device(), cache: cache)),
+      appName: 'vendor',
+    );
     // Phone notifications (new orders, store paused); off until Firebase is
     // set up in .env. A tap opens the app on its orders, nothing more.
     unawaited(PushService.instance.start(onOpen: (_) {}));
-  } catch (e) {
+  } catch (e, stack) {
+    unawaited(CrashReporting.record(e, stack));
     runApp(MaterialApp(
       theme: buildTheme(),
       home: MessageScreen(title: "Mo Tsɔmi Shop can't start", body: e.toString()),
@@ -72,6 +79,7 @@ class VendorApp extends StatelessWidget {
         title: 'Mo Tsɔmi Shop',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        navigatorObservers: CrashReporting.navigatorObservers,
         home: _Gate(alert: alert, keepAwake: keepAwake),
       ),
     );
