@@ -30,11 +30,18 @@ Future<void> main() async {
     // set up in .env. A tap opens the app on its orders, nothing more.
     unawaited(PushService.instance.start(onOpen: (_) {}));
   } catch (e, stack) {
-    unawaited(CrashReporting.record(e, stack));
-    runApp(MaterialApp(
+    // Reporting may not have started yet (connecting failed first), so
+    // start it here when .env loaded, then send this failure.
+    final cantStart = MaterialApp(
       theme: buildTheme(),
       home: MessageScreen(title: "Mo Tsɔmi Shop can't start", body: e.toString()),
-    ));
+    );
+    if (CrashReporting.enabled) {
+      runApp(cantStart);
+    } else {
+      await CrashReporting.start(() => runApp(cantStart), appName: 'vendor');
+    }
+    unawaited(CrashReporting.record(e, stack));
   }
 }
 
