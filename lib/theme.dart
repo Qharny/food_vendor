@@ -1,26 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Mo Tsɔmi's palette (shared with the customer and rider apps): lagoon ink
-/// on salt, red-orange for what you tap. Tuned for a phone propped on a shop
-/// counter, with one colour per order stage so a glance says what to do.
+/// Mo Tsɔmi's palette (shared with the customer and rider apps), tuned for a
+/// phone propped on a shop counter: darker ink so text holds up in a bright
+/// shop, and one colour per order stage so a glance says what needs doing.
 class AppColors {
   static const brand = Color(0xFFFF4B2B);
 
-  /// Buttons and red text: the brand's ember. The red-orange is too light
-  /// for white text or small type (about 3.4:1); this holds about 5:1.
-  static const brandInk = Color(0xFFC8341A);
+  /// Buttons and red text. The brand red is too light for white text or
+  /// small type (about 3.4:1); this keeps the hue at about 4.8:1.
+  static const brandInk = Color(0xFFCF3A1E);
 
-  /// Lagoon: the brand's deep ground, used for all text here.
-  static const lagoon = Color(0xFF123A3A);
-
-  static const background = Color(0xFFF4EFE6); // Salt
+  static const background = Color(0xFFF8F9FA);
   static const surface = Color(0xFFFFFFFF);
-  static const raised = Color(0xFFEDE6DA);
+  static const raised = Color(0xFFF1F3F5);
   static const hairline = Color(0x1A000000);
 
-  static const ink = lagoon;
-  static const inkSoft = Color(0xFF3E5E5C);
+  static const ink = Color(0xFF1F2426);
+  static const inkSoft = Color(0xFF5B6569);
 
   // One colour per stage.
   static const incoming = brandInk;
@@ -55,17 +52,17 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: AppColors.background,
   );
   // Read at arm's length: everything a step larger than a phone default.
-  final text = GoogleFonts.sourceSans3TextTheme(base.textTheme).copyWith(
-    headlineMedium: GoogleFonts.notoSerif(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink),
-    titleLarge: GoogleFonts.notoSerif(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
-    titleMedium: GoogleFonts.sourceSans3(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
-    bodyLarge: GoogleFonts.sourceSans3(fontSize: 18, color: AppColors.ink),
-    bodyMedium: GoogleFonts.sourceSans3(fontSize: 16, color: AppColors.ink),
-    bodySmall: GoogleFonts.sourceSans3(fontSize: 14, color: AppColors.inkSoft),
-    labelLarge: GoogleFonts.sourceSans3(fontSize: 17, fontWeight: FontWeight.w700),
-  // Headings in Noto Serif, the rest in Source Sans 3. Both have ɛ, ɔ and ŋ;
-  // the few-KB cut of Noto Sans in assets/fonts stays as a fallback.
-  ).apply(fontFamilyFallback: const ['Source Sans 3', 'GhanaLetters']);
+  final text = GoogleFonts.figtreeTextTheme(base.textTheme).copyWith(
+    headlineMedium: GoogleFonts.figtree(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.ink),
+    titleLarge: GoogleFonts.figtree(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.ink),
+    titleMedium: GoogleFonts.figtree(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.ink),
+    bodyLarge: GoogleFonts.figtree(fontSize: 18, color: AppColors.ink),
+    bodyMedium: GoogleFonts.figtree(fontSize: 16, color: AppColors.ink),
+    bodySmall: GoogleFonts.figtree(fontSize: 14, color: AppColors.inkSoft),
+    labelLarge: GoogleFonts.figtree(fontSize: 17, fontWeight: FontWeight.w700),
+  // Figtree has no ɛ, ɔ or ŋ (the ɔ in "Mo Tsɔmi"): fall back to the
+  // few-KB cut of Noto Sans in assets/fonts, not the phone's font.
+  ).apply(fontFamilyFallback: const ['Figtree', 'GhanaLetters']);
   return base.copyWith(
     textTheme: text,
     appBarTheme: AppBarTheme(
