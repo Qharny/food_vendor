@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/vendor_order.dart';
+import '../state/inbox_state.dart';
 import '../state/menu_state.dart';
 import '../state/orders_state.dart';
 import '../state/session.dart';
@@ -10,6 +11,7 @@ import '../utils/format.dart';
 import '../widgets/open_switch.dart';
 import '../widgets/order_ticket.dart';
 import '../widgets/visuals.dart';
+import 'inbox_screen.dart';
 import 'order_detail_screen.dart';
 
 /// Stage, tab title, and the empty column's drawing, headline and hint.
@@ -47,7 +49,7 @@ class OrdersScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(store, overflow: TextOverflow.ellipsis),
-          actions: const [OpenSwitch(), SizedBox(width: 8)],
+          actions: const [_InboxButton(), OpenSwitch(), SizedBox(width: 8)],
         ),
         body: LayoutBuilder(builder: (context, size) {
           final wide = size.maxWidth >= 900;
@@ -221,4 +223,42 @@ class _Notice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The bell: opens the shop's notifications, with how many are unread.
+class _InboxButton extends StatelessWidget {
+  const _InboxButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.select<InboxState, int>((i) => i.unreadCount);
+    return IconButton(
+      tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread unread',
+      onPressed: () => _openInbox(context),
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        backgroundColor: AppColors.brandInk,
+        label: Text(unread > 99 ? '99+' : '$unread'),
+        child: const Icon(Icons.notifications_outlined),
+      ),
+    );
+  }
+}
+
+/// The inbox sits above the shell's providers, so it takes along what it
+/// needs to open an order.
+void _openInbox(BuildContext context) {
+  final inbox = context.read<InboxState>();
+  final orders = context.read<OrdersState>();
+  final menu = context.read<MenuState>();
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: inbox),
+        ChangeNotifierProvider.value(value: orders),
+        ChangeNotifierProvider.value(value: menu),
+      ],
+      child: const InboxScreen(),
+    ),
+  ));
 }

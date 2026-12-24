@@ -10,6 +10,7 @@ import '../services/local_store.dart';
 import '../services/order_alert.dart';
 import '../services/push_service.dart';
 import '../services/vendor_api.dart';
+import '../state/inbox_state.dart';
 import '../state/menu_state.dart';
 import '../state/orders_state.dart';
 import '../state/reviews_state.dart';
@@ -45,6 +46,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late final MenuState _menu;
   late final SalesState _sales;
   late final ReviewsState _reviews;
+  late final InboxState _inbox;
   late final OrderAlert _alert;
   late final Timer _storeRefresh;
   late final StreamSubscription<String?> _notificationTaps;
@@ -61,6 +63,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _sales = SalesState(api, widget.storeId, cache: cache);
     // Fetched when the reviews screen opens.
     _reviews = ReviewsState(api, widget.storeId, cache: cache);
+    // The bell on the board needs the unread count from the start.
+    _inbox = InboxState(api)..start();
     _alert = widget.alert ?? OrderAlert();
     _orders.addListener(_syncAlert);
     WidgetsBinding.instance.addObserver(this);
@@ -89,6 +93,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _orders.refresh();
       _menu.load();
+      _inbox.load();
       if (_tab == _salesTab) _sales.load();
       context.read<Session>().refreshStore();
     }
@@ -104,6 +109,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _menu.dispose();
     _sales.dispose();
     _reviews.dispose();
+    _inbox.dispose();
     _alert.stop();
     if (widget.alert == null) _alert.dispose();
     if (widget.keepAwake) WakelockPlus.disable();
@@ -118,6 +124,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ChangeNotifierProvider.value(value: _menu),
         ChangeNotifierProvider.value(value: _sales),
         ChangeNotifierProvider.value(value: _reviews),
+        ChangeNotifierProvider.value(value: _inbox),
       ],
       child: Builder(builder: (context) {
         // A new store sets up first; the order board comes once it's live.

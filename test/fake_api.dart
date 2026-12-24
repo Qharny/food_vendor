@@ -7,6 +7,7 @@ import 'package:food_vendor/models/menu_item.dart';
 import 'package:food_vendor/models/opening_hours.dart';
 import 'package:food_vendor/models/review.dart';
 import 'package:food_vendor/models/store_info.dart';
+import 'package:food_vendor/models/vendor_notification.dart';
 import 'package:food_vendor/models/vendor_order.dart';
 import 'package:food_vendor/services/order_alert.dart';
 import 'package:food_vendor/services/vendor_api.dart';
@@ -41,6 +42,15 @@ class FakeVendorApi implements VendorApi {
   final _changes = StreamController<void>.broadcast();
 
   void pushChange() => _changes.add(null);
+
+  List<VendorNotification> notifications = [];
+  final _inbox = StreamController<void>.broadcast();
+
+  /// Delivers a notification the way the live connection would.
+  void pushNotification(VendorNotification n) {
+    notifications = [n, ...notifications];
+    _inbox.add(null);
+  }
 
   /// Calls named here wait for their completer before answering, to test
   /// what happens when something else runs while a request is in flight.
@@ -302,6 +312,17 @@ class FakeVendorApi implements VendorApi {
   Future<String> uploadImage(String storeId, Uint8List bytes, String extension) =>
       _call('upload:$storeId', () => 'https://x.supabase.co/storage/v1/object/public/store-images/$storeId/${nextId('photo')}.$extension');
 
+  @override
+  Future<List<VendorNotification>> fetchNotifications() =>
+      _call('fetchNotifications', () => List.of(notifications));
+
+  @override
+  Future<void> markNotificationsRead(List<String> ids) => _call('markNotificationsRead', () {
+        notifications = [for (final n in notifications) ids.contains(n.id) ? n.asRead() : n];
+      });
+
+  @override
+  Stream<void> watchNotifications() => _inbox.stream;
 }
 
 extension on FakeVendorApi {

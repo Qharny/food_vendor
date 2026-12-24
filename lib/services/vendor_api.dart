@@ -8,6 +8,7 @@ import '../models/menu_item.dart';
 import '../models/opening_hours.dart';
 import '../models/review.dart';
 import '../models/store_info.dart';
+import '../models/vendor_notification.dart';
 import '../models/vendor_order.dart';
 import 'idempotent_rpc.dart';
 import 'push_service.dart';
@@ -101,6 +102,16 @@ abstract class VendorApi {
 
   /// Uploads a photo to the store's folder and returns its public URL.
   Future<String> uploadImage(String storeId, Uint8List bytes, String extension);
+
+  /// The shop's own notifications, newest first.
+  Future<List<VendorNotification>> fetchNotifications();
+
+  /// Marks these notifications read.
+  Future<void> markNotificationsRead(List<String> ids);
+
+  /// Emits whenever a notification arrives or changes, and once each time
+  /// the live connection (re)opens, so the caller can refetch.
+  Stream<void> watchNotifications();
 }
 
 class SupabaseVendorApi implements VendorApi {
@@ -390,5 +401,51 @@ class SupabaseVendorApi implements VendorApi {
     if (result is List && result.isNotEmpty) return Map<String, dynamic>.from(result.first as Map);
     if (result is Map) return Map<String, dynamic>.from(result);
     throw StateError('Unexpected response from the server.');
+  }
+
+  @override
+  Future<List<VendorNotification>> fetchNotifications() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+    final rows = await _client
+        .from('notifications')
+        .select('id, title, body, order_id, read_at, created_at')
+        .eq('user_id', userId)
+        // Someone who also orders as a customer keeps those out of here.
+        .eq('audience', 'vendor')
+        .order('created_at', ascending: false)
+        .limit(100);
+    return [for (final r in rows) VendorNotification.fromRow(r)];
+  }
+
+  @override
+  Future<void> markNotificationsRead(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await _client
+        .from('notifications')
+        .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+        .inFilter('id', ids)
+        .isFilter('read_at', null);
+  }
+
+  @override
+  Stream<void> watchNotifications() {
+    final userId = _client.auth.currentUser?.id;
+    final controller = StreamController<void>();
+    if (userId == null) return controller.stream;
+    final channel = _client
+        .channel('vendor-notifications-$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'notifications',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: userId),
+          callback: (_) => controller.add(null),
+        )
+        .subscribe((status, [_]) {
+      if (status == RealtimeSubscribeStatus.subscribed) controller.add(null);
+    });
+    controller.onCancel = () => _client.removeChannel(channel);
+    return controller.stream;
   }
 }
